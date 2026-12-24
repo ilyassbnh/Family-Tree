@@ -2,7 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { UploadSimple, X } from "@phosphor-icons/react";
-import { getMemberFullName, type NewMemberPayload } from "@/lib/graph-utils";
+import {
+  formatPersonName,
+  getMemberFullName,
+  type NewMemberPayload,
+} from "@/lib/graph-utils";
 import { getDictionary, type Locale } from "@/lib/i18n";
 import type {
   Gender,
@@ -92,12 +96,18 @@ export function MemberFormModal({
   const [anchorMemberId, setAnchorMemberId] = useState("");
   const [relationRole, setRelationRole] =
     useState<RelativeAttachmentRole>("child");
+  const [lastNameManuallyEdited, setLastNameManuallyEdited] = useState(false);
   const [selectedParentId, setSelectedParentId] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+
+  // Live helper: capitalize first character of each word while preserving trailing spaces as user types
+  const capitalizeLiveInput = (val: string): string =>
+    val.replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
 
   useEffect(() => {
     if (!open) return;
     setErrorMsg("");
+    setLastNameManuallyEdited(false);
     if (mode === "edit" && initialMember) {
       setFirstName(initialMember.firstName);
       setLastName(initialMember.lastName);
@@ -115,8 +125,11 @@ export function MemberFormModal({
       const anchor =
         availableAnchors.find((m) => m.id === defaultAnchorId) ??
         availableAnchors[0];
+      const initialRole = defaultRole ?? "child";
+      const inheritLast =
+        initialRole === "child" || initialRole === "sibling";
       setFirstName("");
-      setLastName(anchor?.lastName ?? "");
+      setLastName(inheritLast ? formatPersonName(anchor?.lastName ?? "") : "");
       setGender("female");
       setBirthYear("");
       setIsDeceased(false);
@@ -127,7 +140,7 @@ export function MemberFormModal({
       setCountry(anchor?.country ?? "");
       setPhotoUrl("");
       setAnchorMemberId(defaultAnchorId ?? (anchor?.id ?? ""));
-      setRelationRole(defaultRole ?? "child");
+      setRelationRole(initialRole);
     }
   }, [
     open,
@@ -137,6 +150,24 @@ export function MemberFormModal({
     defaultAnchorId,
     defaultRole,
     availableAnchors,
+  ]);
+
+  // Automatically inherit family name whenever role is child/sibling or anchor changes (unless user typed a custom last name)
+  useEffect(() => {
+    if (!open || mode !== "add" || lastNameManuallyEdited) return;
+    if (relationRole === "child" || relationRole === "sibling") {
+      const anchor = availableAnchors.find((m) => m.id === anchorMemberId);
+      setLastName(formatPersonName(anchor?.lastName ?? ""));
+    } else if (relationRole === "spouse") {
+      setLastName("");
+    }
+  }, [
+    open,
+    mode,
+    relationRole,
+    anchorMemberId,
+    availableAnchors,
+    lastNameManuallyEdited,
   ]);
 
   useEffect(() => {
@@ -183,13 +214,16 @@ export function MemberFormModal({
       return;
     }
 
+    const formattedFirst = formatPersonName(firstName);
+    const formattedLast = formatPersonName(lastName);
+
     if (mode === "edit" && initialMember) {
       const parentChanged = selectedParentId !== (currentParentId ?? "");
       onSubmitEdit(
         initialMember.id,
         {
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
+          firstName: formattedFirst,
+          lastName: formattedLast,
           gender,
           birthYear: parsedBirth,
           isDeceased,
@@ -204,8 +238,8 @@ export function MemberFormModal({
       );
     } else {
       onSubmitAdd({
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
+        firstName: formattedFirst,
+        lastName: formattedLast,
         gender,
         birthYear: parsedBirth,
         isDeceased,
@@ -341,10 +375,11 @@ export function MemberFormModal({
                 id="form-first-name"
                 name="firstName"
                 type="text"
+                autoCapitalize="words"
                 autoComplete="off"
                 required
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                onChange={(e) => setFirstName(capitalizeLiveInput(e.target.value))}
                 placeholder="…"
                 className={INPUT_CLASS}
               />
@@ -361,9 +396,13 @@ export function MemberFormModal({
                 id="form-last-name"
                 name="lastName"
                 type="text"
+                autoCapitalize="words"
                 autoComplete="off"
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                onChange={(e) => {
+                  setLastNameManuallyEdited(true);
+                  setLastName(capitalizeLiveInput(e.target.value));
+                }}
                 placeholder="…"
                 className={INPUT_CLASS}
               />

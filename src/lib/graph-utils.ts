@@ -48,6 +48,22 @@ export function applySelfMemberFlag(
   };
 }
 
+export function formatPersonName(raw: string): string {
+  const cleaned = raw.trim().replace(/\s+/g, " ");
+  if (!cleaned) return "";
+  return cleaned
+    .split(" ")
+    .map((word) =>
+      word
+        .split("-")
+        .map((part) =>
+          part ? part.charAt(0).toUpperCase() + part.slice(1) : ""
+        )
+        .join("-")
+    )
+    .join(" ");
+}
+
 export function getMemberFullName(
   member: Pick<Member, "firstName" | "lastName">
 ): string {
@@ -160,10 +176,22 @@ export function addMemberToGraph(
   payload: NewMemberPayload
 ): { nextState: FamilyGraphState; createdMember: Member } {
   const newId = generateId("m");
+  const anchorMember = payload.anchorMemberId
+    ? state.members.find((m) => m.id === payload.anchorMemberId)
+    : undefined;
+  const shouldInheritLastName =
+    (payload.relationRole === "child" || payload.relationRole === "sibling") &&
+    !payload.lastName.trim() &&
+    Boolean(anchorMember?.lastName?.trim());
+
+  const resolvedLastName = shouldInheritLastName
+    ? anchorMember!.lastName
+    : payload.lastName;
+
   const newMember: Member = {
     id: newId,
-    firstName: payload.firstName.trim(),
-    lastName: payload.lastName.trim(),
+    firstName: formatPersonName(payload.firstName),
+    lastName: formatPersonName(resolvedLastName),
     gender: payload.gender,
     birthYear: payload.birthYear,
     deathYear: payload.isDeceased ? payload.deathYear : undefined,
@@ -354,11 +382,21 @@ export function updateMemberInGraph(
     }
   }
 
+  const normalizedUpdates: Partial<Omit<Member, "id" | "dimensionIds">> = {
+    ...updates,
+    ...(updates.firstName !== undefined
+      ? { firstName: formatPersonName(updates.firstName) }
+      : {}),
+    ...(updates.lastName !== undefined
+      ? { lastName: formatPersonName(updates.lastName) }
+      : {}),
+  };
+
   return {
     ...state,
     edges: nextEdges,
     members: state.members.map((m) =>
-      m.id === memberId ? { ...m, ...updates } : m
+      m.id === memberId ? { ...m, ...normalizedUpdates } : m
     ),
   };
 }
