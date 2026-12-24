@@ -140,7 +140,6 @@ export interface Dictionary {
   genderLabel: string;
   genderFemale: string;
   genderMale: string;
-  genderOther: string;
   birthYearLabel: string;
   lateDeceasedLabel: string;
   passingYearLabel: string;
@@ -297,7 +296,6 @@ const EN: Dictionary = {
   genderLabel: "Gender",
   genderFemale: "Female",
   genderMale: "Male",
-  genderOther: "Other",
   birthYearLabel: "Birth Year",
   lateDeceasedLabel: "Deceased",
   passingYearLabel: "Passing Year",
@@ -457,7 +455,6 @@ const FR: Dictionary = {
   genderLabel: "Genre",
   genderFemale: "Femme",
   genderMale: "Homme",
-  genderOther: "Autre",
   birthYearLabel: "Année de naissance",
   lateDeceasedLabel: "Décédé(e)",
   passingYearLabel: "Année de décès",
@@ -616,7 +613,6 @@ const AR: Dictionary = {
   genderLabel: "الجنس",
   genderFemale: "أنثى",
   genderMale: "ذكر",
-  genderOther: "آخر",
   birthYearLabel: "سنة الميلاد",
   lateDeceasedLabel: "متوفى",
   passingYearLabel: "سنة الوفاة",
