@@ -1,0 +1,981 @@
+"use client";
+
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  ArrowsInSimple,
+  ArrowsOutSimple,
+  ArrowUpRight,
+  CaretDown,
+  CaretUp,
+  Crosshair,
+  MagnifyingGlass,
+  MagnifyingGlassMinus,
+  MagnifyingGlassPlus,
+  MapPin,
+  Plus,
+  Rows,
+  UserCircle,
+  X,
+} from "@phosphor-icons/react";
+import { gsap } from "gsap";
+import { useReducedMotion } from "motion/react";
+import {
+  getMemberAgeLabel,
+  getMemberFullName,
+  getMemberLocation,
+} from "@/lib/graph-utils";
+import {
+  getDictionary,
+  getLocalizedDimension,
+  isRtlLocale,
+  type Dictionary,
+  type Locale,
+} from "@/lib/i18n";
+import {
+  computeDimensionTreeLayout,
+  type PositionedNode,
+} from "@/lib/tree-layout";
+import type { FamilyGraphState, Member } from "@/lib/types";
+import { MemberAvatar } from "./MemberAvatar";
+
+interface TreeCanvasProps {
+  graph: FamilyGraphState;
+  locale: Locale;
+  isDark: boolean;
+  activeDimensionId: string;
+  selectedMemberId: string | null;
+  relationMode: boolean;
+  relationPersonAId: string | null;
+  relationPersonBId: string | null;
+  highlightedPathIds: string[];
+  focusRequestMemberId: string | null;
+  onFocusHandled: () => void;
+  onSelectMember: (memberId: string) => void;
+  onQuickAddRelative: (anchorMemberId: string) => void;
+  onEnterDimension: (dimensionId: string, direction: "forward" | "back") => void;
+}
+
+interface MemberNodeCardProps {
+  node: PositionedNode;
+  locale: Locale;
+  t: Dictionary;
+  isSelected: boolean;
+  isDrawerOpenForThis: boolean;
+  relationMode: boolean;
+  relationBadge: "1" | "2" | null;
+  isHighlighted: boolean;
+  isDimmed: boolean;
+  onSelectMember: (id: string) => void;
+  onQuickAddRelative: (id: string) => void;
+  onEnterDimension: (dimId: string, direction: "forward" | "back") => void;
+  onToggleCollapse: (id: string) => void;
+}
+
+const MemberNodeCard = memo(function MemberNodeCard({
+  node,
+  locale,
+  t,
+  isSelected,
+  isDrawerOpenForThis,
+  relationMode,
+  relationBadge,
+  isHighlighted,
+  isDimmed,
+  onSelectMember,
+  onQuickAddRelative,
+  onEnterDimension,
+  onToggleCollapse,
+}: MemberNodeCardProps) {
+  const { member, linkedDimensions, childCount, isCollapsed } = node;
+  const fullName = getMemberFullName(member);
+  const ageLabel =
+    member.isDeceased && member.birthYear && member.deathYear
+      ? `${member.birthYear}–${member.deathYear}`
+      : getMemberAgeLabel(member, {
+          ageUnlisted: t.ageUnlisted,
+          yearsShort: t.yearsShort,
+          bornPrefix: t.bornPrefix,
+          deceasedShort: t.deceasedBadge,
+        });
+  const location = getMemberLocation(member);
+  const primaryBridge = linkedDimensions[0];
+  const bridgeLabel = primaryBridge
+    ? getLocalizedDimension(primaryBridge, locale).name
+    : null;
+  const rtl = isRtlLocale(locale);
+
+  const borderClasses = isHighlighted
+    ? "border-[#14533c] ring-2 ring-[#14533c]/30 bg-white shadow-[0_10px_24px_rgba(20,83,60,0.16)] dark:border-[#34d399] dark:ring-[#34d399]/35 dark:bg-[#141f1a]"
+    : isSelected
+      ? "border-[#14533c] ring-2 ring-[#14533c]/20 bg-white shadow-sm dark:border-[#34d399] dark:ring-[#34d399]/25 dark:bg-[#141d19]"
+      : member.isDeceased
+        ? "border-[#d1d5db] border-dashed bg-[#fafafa] hover:border-[#9ca3af] dark:border-[#33413c] dark:bg-[#111715] dark:hover:border-[#4b635a]"
+        : "border-[#e5e7eb] bg-white hover:border-[#9ca3af] shadow-[0_2px_8px_rgba(17,24,39,0.04)] dark:border-[#24322d] dark:bg-[#141b18] dark:hover:border-[#3d564c]";
+
+  const canToggleBranch = node.generationIndex >= 1 && childCount > 0;
+
+  return (
+    <div
+      dir={rtl ? "rtl" : "ltr"}
+      style={{
+        left: `${node.x}px`,
+        top: `${node.y}px`,
+        width: `${node.width}px`,
+        height: `${node.height}px`,
+      }}
+      className={`tree-node-card group absolute rounded-2xl border transition-[border-color,box-shadow,opacity] duration-200 ${borderClasses} ${
+        isDimmed ? "opacity-35 hover:opacity-90" : "opacity-100"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => onSelectMember(member.id)}
+        aria-label={fullName}
+        className="flex h-full w-full items-center gap-2.5 rounded-2xl p-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] focus-visible:ring-offset-2 dark:focus-visible:ring-[#34d399] dark:focus-visible:ring-offset-[#0b0f0e]"
+      >
+        <MemberAvatar
+          member={member}
+          size="md"
+          sharedTransitionName={
+            isDrawerOpenForThis || relationMode
+              ? undefined
+              : `member-photo-${member.id}`
+          }
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1">
+            <span className="truncate text-[13px] font-semibold text-[#111827] dark:text-[#f3f4f6]">
+              {fullName}
+            </span>
+            {member.isSelf ? (
+              <span className="shrink-0 rounded-full bg-[#14533c] px-1.5 py-0.5 text-[9px] font-semibold text-white dark:bg-[#1f7a58]">
+                {t.youBadge}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-0.5 flex items-center gap-1.5">
+            {member.isDeceased ? (
+              <span className="shrink-0 rounded-full bg-[#e5e7eb] px-1.5 py-0.5 text-[9px] font-semibold text-[#4b5563] dark:bg-[#23302b] dark:text-[#cbd5e1]">
+                {t.deceasedBadge}
+              </span>
+            ) : null}
+            <p className="truncate text-[11px] text-[#4b5563] dark:text-[#94a3b8]">
+              {member.job ||
+                (member.isDeceased ? "" : t.memberFallback)}
+            </p>
+          </div>
+
+          {(ageLabel && ageLabel !== t.deceasedBadge) || location ? (
+            <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#6b7280] dark:text-[#94a3b8]">
+              {ageLabel && ageLabel !== t.deceasedBadge ? (
+                <span className="tabular-nums font-mono">{ageLabel}</span>
+              ) : null}
+              {location ? (
+                <span className="flex min-w-0 items-center gap-0.5 truncate">
+                  <MapPin size={10} aria-hidden="true" className="shrink-0" />
+                  <span className="truncate">
+                    {member.city || member.country}
+                  </span>
+                </span>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </button>
+
+      {/* Relation Picked Badge (1 or 2) */}
+      {relationBadge ? (
+        <span className="pointer-events-none absolute -top-2.5 -start-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#14533c] font-mono text-xs font-bold text-white shadow-sm ring-2 ring-white dark:bg-[#34d399] dark:text-[#0b0f0e] dark:ring-[#0b0f0e]">
+          {relationBadge}
+        </span>
+      ) : null}
+
+      {/* Quick Add Relative Button (hidden during Relation Mode so tap is crisp) */}
+      {!relationMode ? (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickAddRelative(member.id);
+          }}
+          aria-label={t.addRelativeTo(member.firstName)}
+          title={t.addRelativeTo(member.firstName)}
+          className="absolute -top-2.5 -end-2.5 flex h-6 w-6 items-center justify-center rounded-full border border-[#d1d5db] bg-white text-[#111827] opacity-0 shadow-sm transition-[opacity,background-color,color,border-color,transform] duration-150 hover:border-[#14533c] hover:bg-[#14533c] hover:text-white active:scale-95 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#32443d] dark:bg-[#18221e] dark:text-[#f3f4f6] dark:hover:border-[#1f7a58] dark:hover:bg-[#1f7a58]"
+        >
+          <Plus size={12} weight="bold" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      {/* Bottom Chips: Bridge Dimension Portal OR Collapsible Branch Toggle */}
+      <div className="absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1">
+        {primaryBridge && bridgeLabel ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onEnterDimension(primaryBridge.id, "forward");
+            }}
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#b3d9ca] bg-[#ecf6f2] px-2 py-0.5 text-[10px] font-semibold text-[#14533c] shadow-xs transition-colors hover:bg-[#14533c] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#285947] dark:bg-[#132a22] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
+          >
+            <span>{bridgeLabel}</span>
+            <ArrowUpRight size={10} weight="bold" aria-hidden="true" />
+          </button>
+        ) : null}
+
+        {canToggleBranch ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleCollapse(member.id);
+            }}
+            aria-expanded={!isCollapsed}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] ${
+              isCollapsed
+                ? "border-[#14533c] bg-[#14533c] text-white dark:border-[#1f7a58] dark:bg-[#1f7a58]"
+                : "border-[#e5e7eb] bg-white text-[#4b5563] hover:border-[#14533c] hover:text-[#14533c] dark:border-[#2c3c36] dark:bg-[#141b18] dark:text-[#94a3b8] dark:hover:border-[#34d399] dark:hover:text-[#6ee7b7]"
+            }`}
+          >
+            <span>{t.childrenCount(childCount)}</span>
+            {isCollapsed ? (
+              <CaretDown size={10} weight="bold" aria-hidden="true" />
+            ) : (
+              <CaretUp size={10} weight="bold" aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+});
+
+export function TreeCanvas({
+  graph,
+  locale,
+  isDark,
+  activeDimensionId,
+  selectedMemberId,
+  relationMode,
+  relationPersonAId,
+  relationPersonBId,
+  highlightedPathIds,
+  focusRequestMemberId,
+  onFocusHandled,
+  onSelectMember,
+  onQuickAddRelative,
+  onEnterDimension,
+}: TreeCanvasProps) {
+  const t = useMemo(() => getDictionary(locale), [locale]);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const reduceMotion = useReducedMotion();
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [zoomPercent, setZoomPercent] = useState(100);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
+
+  const cameraRef = useRef({ x: 0, y: 0, scale: 1 });
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(
+    new Map()
+  );
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startScale: number;
+    midX: number;
+    midY: number;
+    originX: number;
+    originY: number;
+  }>({
+    active: false,
+    startDist: 0,
+    startScale: 1,
+    midX: 0,
+    midY: 0,
+    originX: 0,
+    originY: 0,
+  });
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  }>({ active: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+
+  // Reset collapsed state when switching dimensions
+  useEffect(() => {
+    setCollapsedIds(new Set());
+  }, [activeDimensionId]);
+
+  // If a highlighted relation path includes hidden nodes, auto-expand so the path is visible
+  useEffect(() => {
+    if (highlightedPathIds.length > 0 && collapsedIds.size > 0) {
+      setCollapsedIds(new Set());
+    }
+  }, [highlightedPathIds, collapsedIds.size]);
+
+  const layout = useMemo(
+    () => computeDimensionTreeLayout(graph, activeDimensionId, collapsedIds),
+    [graph, activeDimensionId, collapsedIds]
+  );
+
+  // Build parent-name helper for quick search disambiguation
+  const parentNameMap = useMemo(() => {
+    const memberMap = new Map<string, Member>();
+    for (const m of graph.members) memberMap.set(m.id, m);
+    const map = new Map<string, string>();
+    for (const e of graph.edges) {
+      if (e.type === "parent-child" && !map.has(e.to)) {
+        const p = memberMap.get(e.from);
+        if (p) map.set(e.to, getMemberFullName(p));
+      }
+    }
+    return map;
+  }, [graph.members, graph.edges]);
+
+  const highlightSet = useMemo(
+    () => new Set(highlightedPathIds),
+    [highlightedPathIds]
+  );
+
+  const highlightEdgePairs = useMemo(() => {
+    const pairs = new Set<string>();
+    for (let i = 0; i < highlightedPathIds.length - 1; i++) {
+      const a = highlightedPathIds[i];
+      const b = highlightedPathIds[i + 1];
+      pairs.add(`${a}::${b}`);
+      pairs.add(`${b}::${a}`);
+    }
+    return pairs;
+  }, [highlightedPathIds]);
+
+  const applyTransform = useCallback(
+    (x: number, y: number, scale: number, animate = false) => {
+      const clampedScale = Math.min(1.5, Math.max(0.2, scale));
+      cameraRef.current = { x, y, scale: clampedScale };
+      setZoomPercent(Math.round(clampedScale * 100));
+
+      const stage = stageRef.current;
+      if (!stage) return;
+
+      if (animate && !reduceMotion) {
+        gsap.to(stage, {
+          x,
+          y,
+          scale: clampedScale,
+          duration: 0.4,
+          ease: "power3.out",
+          overwrite: "auto",
+        });
+      } else {
+        gsap.set(stage, { x, y, scale: clampedScale });
+      }
+    },
+    [reduceMotion]
+  );
+
+  const fitTreeToViewport = useCallback(
+    (animate = true, preferReadable = false) => {
+      const viewport = viewportRef.current;
+      if (!viewport) return;
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      if (vw === 0 || vh === 0) return;
+
+      const scaleX = (vw - 56) / layout.width;
+      const scaleY = (vh - 80) / layout.height;
+      const exactFit = Math.min(0.98, Math.max(0.22, Math.min(scaleX, scaleY)));
+
+      // For very wide trees (e.g. 22 grandchildren), open at a comfortable readable scale centered on the grandparents
+      const minReadable = vw < 640 ? 0.56 : 0.68;
+      const targetScale =
+        preferReadable && exactFit < minReadable ? minReadable : exactFit;
+
+      const targetX = Math.round((vw - layout.width * targetScale) / 2);
+      const targetY = Math.max(
+        18,
+        Math.round((vh - layout.height * targetScale) / 2)
+      );
+
+      applyTransform(targetX, targetY, targetScale, animate);
+    },
+    [layout.width, layout.height, applyTransform]
+  );
+
+  const focusNode = useCallback(
+    (memberId: string) => {
+      const viewport = viewportRef.current;
+      const target = layout.nodes.find((n) => n.member.id === memberId);
+      if (!viewport || !target) return;
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const scale = vw < 640 ? 0.85 : 1;
+      const cx = target.x + target.width / 2;
+      const cy = target.y + target.height / 2;
+      applyTransform(
+        Math.round(vw / 2 - cx * scale),
+        Math.round(vh / 2 - cy * scale),
+        scale,
+        true
+      );
+    },
+    [layout.nodes, applyTransform]
+  );
+
+  // Initial / dimension / collapse camera framing
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      fitTreeToViewport(false, true);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeDimensionId, fitTreeToViewport, isFullscreen]);
+
+  // Handle external focus request (e.g., clicking a relative in the Relation Dock chain)
+  useEffect(() => {
+    if (!focusRequestMemberId) return;
+    focusNode(focusRequestMemberId);
+    onFocusHandled();
+  }, [focusRequestMemberId, focusNode, onFocusHandled]);
+
+  // GSAP animated path draw when highlighting a relationship
+  useEffect(() => {
+    if (reduceMotion || highlightedPathIds.length < 2 || !svgRef.current) return;
+    const ctx = gsap.context(() => {
+      const activePaths = svgRef.current?.querySelectorAll<SVGPathElement>(
+        "path.connector-highlighted"
+      );
+      activePaths?.forEach((p) => {
+        const len = p.getTotalLength();
+        gsap.fromTo(
+          p,
+          { strokeDasharray: len, strokeDashoffset: len },
+          {
+            strokeDashoffset: 0,
+            duration: 0.75,
+            ease: "power3.out",
+            clearProps: "strokeDasharray,strokeDashoffset",
+          }
+        );
+      });
+    }, svgRef);
+    return () => ctx.revert();
+  }, [highlightedPathIds, reduceMotion]);
+
+  // Drag-to-pan and 2-finger pinch-to-zoom handlers
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("button, input, a")) return;
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const rect = viewportRef.current?.getBoundingClientRect();
+      const midX = (pts[0].x + pts[1].x) / 2 - (rect?.left ?? 0);
+      const midY = (pts[0].y + pts[1].y) / 2 - (rect?.top ?? 0);
+      dragRef.current.active = false;
+      pinchRef.current = {
+        active: true,
+        startDist: Math.max(dist, 1),
+        startScale: cameraRef.current.scale,
+        midX,
+        midY,
+        originX: cameraRef.current.x,
+        originY: cameraRef.current.y,
+      };
+      return;
+    }
+
+    dragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: cameraRef.current.x,
+      originY: cameraRef.current.y,
+    };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+
+    if (pinchRef.current.active && activePointersRef.current.size >= 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const rawScale =
+        pinchRef.current.startScale * (dist / pinchRef.current.startDist);
+      const nextScale = Math.min(1.5, Math.max(0.2, rawScale));
+      const ratio = nextScale / pinchRef.current.startScale;
+      const nx =
+        pinchRef.current.midX -
+        (pinchRef.current.midX - pinchRef.current.originX) * ratio;
+      const ny =
+        pinchRef.current.midY -
+        (pinchRef.current.midY - pinchRef.current.originY) * ratio;
+      applyTransform(Math.round(nx), Math.round(ny), nextScale, false);
+      return;
+    }
+
+    if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    const nx = dragRef.current.originX + dx;
+    const ny = dragRef.current.originY + dy;
+    cameraRef.current.x = nx;
+    cameraRef.current.y = ny;
+    if (stageRef.current) {
+      gsap.set(stageRef.current, { x: nx, y: ny });
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current.active = false;
+    }
+    if (dragRef.current.active) {
+      dragRef.current.active = false;
+      setIsDragging(false);
+    }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  // Smooth wheel zoom toward cursor
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    const { x, y, scale } = cameraRef.current;
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    const nextScale = Math.min(1.5, Math.max(0.2, scale * factor));
+    const ratio = nextScale / scale;
+    const nextX = mouseX - (mouseX - x) * ratio;
+    const nextY = mouseY - (mouseY - y) * ratio;
+    applyTransform(Math.round(nextX), Math.round(nextY), nextScale, false);
+  };
+
+  const handleZoomBy = (delta: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const { x, y, scale } = cameraRef.current;
+    const nextScale = Math.min(1.5, Math.max(0.2, scale + delta));
+    const ratio = nextScale / scale;
+    const nextX = vw / 2 - (vw / 2 - x) * ratio;
+    const nextY = vh / 2 - (vh / 2 - y) * ratio;
+    applyTransform(Math.round(nextX), Math.round(nextY), nextScale, true);
+  };
+
+  const handleToggleCollapse = useCallback((memberId: string) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(memberId)) next.delete(memberId);
+      else next.add(memberId);
+      return next;
+    });
+  }, []);
+
+  const collapsibleGen2Ids = useMemo(
+    () =>
+      layout.nodes
+        .filter((n) => n.generationIndex === 1 && n.childCount > 0)
+        .map((n) => n.member.id),
+    [layout.nodes]
+  );
+
+  const anyCollapsed = collapsedIds.size > 0;
+
+  const handleToggleAllBranches = () => {
+    if (anyCollapsed) {
+      setCollapsedIds(new Set());
+    } else {
+      setCollapsedIds(new Set(collapsibleGen2Ids));
+    }
+  };
+
+  const searchMatches: Member[] = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return [];
+    return graph.members
+      .filter((m) => {
+        const full = getMemberFullName(m).toLowerCase();
+        const pName = (parentNameMap.get(m.id) ?? "").toLowerCase();
+        const city = (m.city ?? "").toLowerCase();
+        const job = (m.job ?? "").toLowerCase();
+        return (
+          full.includes(q) ||
+          pName.includes(q) ||
+          city.includes(q) ||
+          job.includes(q)
+        );
+      })
+      .slice(0, 7);
+  }, [graph.members, parentNameMap, searchTerm]);
+
+  const selfMember = useMemo(
+    () => graph.members.find((m) => m.isSelf),
+    [graph.members]
+  );
+
+  const hasPathHighlight = highlightedPathIds.length > 0;
+  const lineStrokeBase = isDark ? "#2e413a" : "#cbd5e1";
+  const spouseStrokeBase = isDark ? "#466057" : "#94a3b8";
+  const highlightStroke = isDark ? "#34d399" : "#14533c";
+  const spouseCircleBg = isDark ? "#141b18" : "#ffffff";
+
+  return (
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex flex-col bg-white dark:bg-[#0b0f0e]"
+          : "relative flex flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white dark:border-[#23302b] dark:bg-[#141b18]"
+      }
+    >
+      {/* Canvas Top Control Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#e5e7eb] bg-white px-3.5 py-2.5 dark:border-[#23302b] dark:bg-[#141b18]">
+        {/* Search Jump Input */}
+        <div className="relative w-full max-w-xs">
+          <label htmlFor="canvas-member-search" className="sr-only">
+            {t.searchJumpAria}
+          </label>
+          <MagnifyingGlass
+            size={15}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2 text-[#6b7280] dark:text-[#94a3b8]"
+          />
+          <input
+            id="canvas-member-search"
+            name="memberSearch"
+            type="search"
+            autoComplete="off"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={t.searchJumpPlaceholder}
+            className="w-full rounded-xl border border-[#d1d5db] bg-[#f9fafb] py-1.5 pe-8 ps-9 text-sm text-[#111827] placeholder:text-[#6b7280] focus:border-[#14533c] focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c]/25 dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#f3f4f6] dark:placeholder:text-[#94a3b8] dark:focus:border-[#34d399] dark:focus:bg-[#141b18]"
+          />
+          {searchTerm ? (
+            <button
+              type="button"
+              onClick={() => setSearchTerm("")}
+              aria-label={t.clearSearchAria}
+              className="absolute top-1/2 end-2 -translate-y-1/2 rounded-full p-1 text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#111827] dark:text-[#94a3b8] dark:hover:bg-[#23302b] dark:hover:text-white"
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          ) : null}
+
+          {searchMatches.length > 0 ? (
+            <div
+              role="listbox"
+              aria-label={t.searchJumpAria}
+              className="absolute top-full start-0 z-30 mt-1.5 w-full overflow-hidden rounded-xl border border-[#e5e7eb] bg-white shadow-lg dark:border-[#2c3c36] dark:bg-[#141b18]"
+            >
+              {searchMatches.map((m) => {
+                const inCurrentDim = m.dimensionIds.includes(activeDimensionId);
+                const targetDimId = m.dimensionIds[0];
+                const targetDim = graph.dimensions.find(
+                  (d) => d.id === targetDimId
+                );
+                const pName = parentNameMap.get(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedMemberId === m.id}
+                    onClick={() => {
+                      setSearchTerm("");
+                      setCollapsedIds(new Set());
+                      if (!inCurrentDim && targetDimId) {
+                        onEnterDimension(targetDimId, "forward");
+                        setTimeout(() => onSelectMember(m.id), 180);
+                      } else {
+                        setTimeout(() => focusNode(m.id), 50);
+                        onSelectMember(m.id);
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-[#f5f6f7] dark:hover:bg-[#1b2622]"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-[#111827] dark:text-[#f3f4f6]">
+                        {getMemberFullName(m)}
+                      </div>
+                      <div className="truncate text-xs text-[#6b7280] dark:text-[#94a3b8]">
+                        {pName ? t.childOfHint(pName) : m.job || getMemberLocation(m)}
+                      </div>
+                    </div>
+                    {!inCurrentDim && targetDim ? (
+                      <span className="shrink-0 rounded-full bg-[#ecf6f2] px-2 py-0.5 text-[10px] font-semibold text-[#14533c] dark:bg-[#132a22] dark:text-[#6ee7b7]">
+                        {getLocalizedDimension(targetDim, locale).name}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Zoom, Fold & Navigation Controls */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {collapsibleGen2Ids.length > 0 || anyCollapsed ? (
+            <button
+              type="button"
+              onClick={handleToggleAllBranches}
+              className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition-colors hover:border-[#14533c] hover:text-[#14533c] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:border-[#34d399] dark:hover:text-[#6ee7b7]"
+            >
+              <Rows size={14} aria-hidden="true" />
+              <span>{anyCollapsed ? t.expandAll : t.collapseBranches}</span>
+            </button>
+          ) : null}
+
+          {selfMember && selfMember.dimensionIds.includes(activeDimensionId) ? (
+            <button
+              type="button"
+              onClick={() => {
+                setCollapsedIds(new Set());
+                setTimeout(() => focusNode(selfMember.id), 40);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition-colors hover:border-[#14533c] hover:text-[#14533c] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:border-[#34d399] dark:hover:text-[#6ee7b7]"
+            >
+              <UserCircle size={14} aria-hidden="true" />
+              <span>{t.centerOnYou}</span>
+            </button>
+          ) : null}
+
+          <div
+            dir="ltr"
+            className="inline-flex items-center rounded-full border border-[#e5e7eb] bg-[#f9fafb] p-0.5 dark:border-[#2c3c36] dark:bg-[#101513]"
+          >
+            <button
+              type="button"
+              onClick={() => handleZoomBy(-0.15)}
+              aria-label={t.zoomOutAria}
+              className="rounded-full p-1 text-[#374151] hover:bg-white hover:text-[#111827] dark:text-[#cbd5e1] dark:hover:bg-[#1b2622] dark:hover:text-white"
+            >
+              <MagnifyingGlassMinus size={14} aria-hidden="true" />
+            </button>
+            <span className="tabular-nums min-w-[40px] text-center font-mono text-[11px] font-medium text-[#374151] dark:text-[#cbd5e1]">
+              {zoomPercent}%
+            </span>
+            <button
+              type="button"
+              onClick={() => handleZoomBy(0.15)}
+              aria-label={t.zoomInAria}
+              className="rounded-full p-1 text-[#374151] hover:bg-white hover:text-[#111827] dark:text-[#cbd5e1] dark:hover:bg-[#1b2622] dark:hover:text-white"
+            >
+              <MagnifyingGlassPlus size={14} aria-hidden="true" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => fitTreeToViewport(true, false)}
+            aria-label={t.fitViewAria}
+            className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:border-[#111827] hover:text-[#111827] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:border-[#6ee7b7] dark:hover:text-white"
+          >
+            <Crosshair size={14} aria-hidden="true" />
+            <span>{t.fitView}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((prev) => !prev)}
+            aria-label={isFullscreen ? t.exitFullscreen : t.expandCanvas}
+            className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:border-[#111827] hover:text-[#111827] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:border-[#6ee7b7] dark:hover:text-white"
+          >
+            {isFullscreen ? (
+              <>
+                <ArrowsInSimple size={14} aria-hidden="true" />
+                <span>{t.exitFullscreen}</span>
+              </>
+            ) : (
+              <>
+                <ArrowsOutSimple size={14} aria-hidden="true" />
+                <span>{t.expandCanvas}</span>
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Interactive Pannable Stage */}
+      <div
+        ref={viewportRef}
+        dir="ltr"
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className={`atlas-dot-grid relative w-full touch-none overflow-hidden select-none ${
+          isFullscreen
+            ? "flex-1"
+            : relationMode
+              ? "h-[460px] sm:h-[540px]"
+              : "h-[calc(100dvh-280px)] min-h-[420px] sm:h-[calc(100dvh-230px)] sm:min-h-[560px]"
+        } ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+      >
+        {layout.nodes.length === 0 ? (
+          <div
+            dir={isRtlLocale(locale) ? "rtl" : "ltr"}
+            className="flex h-full flex-col items-center justify-center p-8 text-center"
+          >
+            <p className="text-base font-medium text-[#111827] dark:text-[#f3f4f6]">
+              {t.emptyDimensionTitle}
+            </p>
+            <p className="mt-1 text-sm text-[#6b7280] dark:text-[#94a3b8]">
+              {t.emptyDimensionBody}
+            </p>
+          </div>
+        ) : (
+          <div
+            ref={stageRef}
+            style={{
+              width: `${layout.width}px`,
+              height: `${layout.height}px`,
+              transformOrigin: "0 0",
+            }}
+            className="relative will-change-transform"
+          >
+            {/* Generation Rail Markers */}
+            {layout.generations.map((band) => (
+              <div
+                key={band.generationIndex}
+                style={{ top: `${band.y + 34}px` }}
+                className="pointer-events-none absolute left-3 flex items-center gap-2"
+              >
+                <span className="tabular-nums rounded-full border border-[#e5e7eb] bg-white/90 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-[#6b7280] uppercase dark:border-[#24322d] dark:bg-[#141b18]/90 dark:text-[#94a3b8]">
+                  {t.genShort(band.generationIndex + 1)}
+                </span>
+              </div>
+            ))}
+
+            {/* SVG Connector Layer */}
+            <svg
+              ref={svgRef}
+              width={layout.width}
+              height={layout.height}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-visible"
+            >
+              {layout.parentChildConnectors.map((conn) => {
+                const isPathHit = conn.parentIds.some((pid) =>
+                  highlightEdgePairs.has(`${pid}::${conn.childId}`)
+                );
+                return (
+                  <path
+                    key={conn.id}
+                    d={conn.pathD}
+                    fill="none"
+                    stroke={isPathHit ? highlightStroke : lineStrokeBase}
+                    strokeWidth={isPathHit ? 3 : 1.75}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={`connector-path ${
+                      isPathHit ? "connector-highlighted" : ""
+                    }`}
+                  />
+                );
+              })}
+
+              {layout.spouseConnectors.map((sp) => {
+                const isPathHit = highlightEdgePairs.has(
+                  `${sp.fromId}::${sp.toId}`
+                );
+                return (
+                  <g key={sp.id}>
+                    <line
+                      x1={sp.x1}
+                      y1={sp.y1}
+                      x2={sp.x2}
+                      y2={sp.y2}
+                      stroke={isPathHit ? highlightStroke : spouseStrokeBase}
+                      strokeWidth={isPathHit ? 3 : 2}
+                      strokeDasharray={isPathHit ? undefined : "4 3"}
+                    />
+                    <circle
+                      cx={sp.midX}
+                      cy={sp.midY}
+                      r={4}
+                      fill={isPathHit ? highlightStroke : spouseCircleBg}
+                      stroke={isPathHit ? highlightStroke : spouseStrokeBase}
+                      strokeWidth={1.75}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Member Cards */}
+            {layout.nodes.map((node) => {
+              const isHighlighted =
+                hasPathHighlight && highlightSet.has(node.member.id);
+              const isDimmed =
+                hasPathHighlight && !highlightSet.has(node.member.id);
+              const relationBadge: "1" | "2" | null = relationMode
+                ? node.member.id === relationPersonAId
+                  ? "1"
+                  : node.member.id === relationPersonBId
+                    ? "2"
+                    : null
+                : null;
+              return (
+                <MemberNodeCard
+                  key={node.member.id}
+                  node={node}
+                  locale={locale}
+                  t={t}
+                  isSelected={selectedMemberId === node.member.id}
+                  isDrawerOpenForThis={selectedMemberId === node.member.id}
+                  relationMode={relationMode}
+                  relationBadge={relationBadge}
+                  isHighlighted={isHighlighted}
+                  isDimmed={isDimmed}
+                  onSelectMember={onSelectMember}
+                  onQuickAddRelative={onQuickAddRelative}
+                  onEnterDimension={onEnterDimension}
+                  onToggleCollapse={handleToggleCollapse}
+                />
+              );
+            })}
+          </div>
+        )}
+
+        {/* Quiet Canvas Usage Hint */}
+        <div
+          dir={isRtlLocale(locale) ? "rtl" : "ltr"}
+          className="pointer-events-none absolute right-3 bottom-3 hidden rounded-full border border-[#e5e7eb] bg-white/90 px-3 py-1 text-[11px] font-medium text-[#6b7280] sm:block dark:border-[#24322d] dark:bg-[#141b18]/90 dark:text-[#94a3b8]"
+        >
+          {relationMode ? t.canvasRelationHint : t.canvasHint}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.vercel
+.playwright-cli
+.kinatlas-local-store.json
+*.log
+.DS_Store
+
+.vercel
+
+.env*.local
+tsconfig.tsbuildinfo

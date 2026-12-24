@@ -1,0 +1,222 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg-canvas: #ffffff;
+  --bg-subtle: #f5f6f7;
+  --bg-elevated: #ffffff;
+  --ink-primary: #111827;
+  --ink-body: #374151;
+  --ink-muted: #6b7280;
+  --border-hairline: #e5e7eb;
+  --border-strong: #d1d5db;
+  --accent: #14533c;
+  --accent-hover: #0e3d2c;
+  --accent-soft: #ecf6f2;
+  --accent-border: #b3d9ca;
+  --danger: #c81e1e;
+  --danger-soft: #fef2f2;
+
+  /* View Transition timing tokens */
+  --duration-exit: 150ms;
+  --duration-enter: 220ms;
+  --duration-move: 380ms;
+}
+
+.dark {
+  --bg-canvas: #0b0f0e;
+  --bg-subtle: #101513;
+  --bg-elevated: #141b18;
+  --ink-primary: #f3f4f6;
+  --ink-body: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --border-hairline: #23302b;
+  --border-strong: #32443d;
+  --accent: #1f7a58;
+  --accent-hover: #27946b;
+  --accent-soft: #132a22;
+  --accent-border: #285947;
+  --danger: #ef4444;
+  --danger-soft: #2a1215;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: rgba(20, 83, 60, 0.14);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-geist-sans), "IBM Plex Sans Arabic", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[lang="ar"] body {
+    font-family: "IBM Plex Sans Arabic", var(--font-geist-sans), system-ui, sans-serif;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Ensure native select dropdowns stay readable in Windows / Android dark mode */
+  .dark select,
+  .dark option {
+    background-color: #141b18;
+    color: #f3f4f6;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural dot-grid field for the interactive family tree canvas */
+.atlas-dot-grid {
+  background-color: #f5f6f7;
+  background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dark .atlas-dot-grid {
+  background-color: #0e1412;
+  background-image: radial-gradient(#24322d 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* =========================================================
+   React View Transitions CSS Recipes
+   ========================================================= */
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-slide {
+  from {
+    translate: var(--slide-offset);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+@keyframes vt-scale-in {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes vt-scale-out {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(persistent-nav) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(persistent-nav) {
+  display: none;
+}
+::view-transition-new(persistent-nav) {
+  animation: none;
+}
+
+::view-transition-group(.tab-indicator) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(.tab-indicator),
+::view-transition-new(.tab-indicator) {
+  animation: none;
+  height: 100%;
+}
+
+::view-transition-group(.member-morph) {
+  animation-duration: var(--duration-move);
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 120;
+}
+
+::view-transition-old(.dimension-forward) {
+  --slide-offset: -48px;
+  animation:
+    var(--duration-exit) ease-in both vt-fade reverse,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide reverse;
+}
+::view-transition-new(.dimension-forward) {
+  --slide-offset: 48px;
+  animation:
+    var(--duration-enter) ease-out var(--duration-exit) both vt-fade,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide;
+}
+
+::view-transition-old(.dimension-back) {
+  --slide-offset: 48px;
+  animation:
+    var(--duration-exit) ease-in both vt-fade reverse,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide reverse;
+}
+::view-transition-new(.dimension-back) {
+  --slide-offset: -48px;
+  animation:
+    var(--duration-enter) ease-out var(--duration-exit) both vt-fade,
+    var(--duration-move) cubic-bezier(0.22, 1, 0.36, 1) both vt-slide;
+}
+
+::view-transition-old(.panel-fade) {
+  animation: var(--duration-exit) ease-in both vt-scale-out;
+}
+::view-transition-new(.panel-fade) {
+  animation: var(--duration-enter) ease-out 60ms both vt-scale-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
