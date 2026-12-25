@@ -39,6 +39,25 @@ export interface Dictionary {
   mobileNavCanvas: string;
   mobileNavRelation: string;
   mobileNavAdd: string;
+  viewModeFocus: string;
+  viewModeMap: string;
+  focusParentsLabel: (name: string) => string;
+  focusSpouseParentsLabel: (name: string) => string;
+  focusSiblingsLabel: (count: number) => string;
+  focusChildrenLabel: (count: number) => string;
+  focusNoParentsYet: string;
+  focusNoChildrenYet: string;
+  focusNoSpouseYet: string;
+  focusOpenBranch: string;
+  focusOnPerson: string;
+  focusBackToRoot: string;
+  focusJumpToMe: string;
+  focusInspectProfile: string;
+  focusMarriedTo: (name: string) => string;
+  focusAncestryTrailAria: string;
+  focusParentsTier: string;
+  focusCurrentHousehold: string;
+  minimapAria: string;
   addShort: string;
   themeSystem: string;
   themeLight: string;
@@ -189,10 +208,29 @@ const EN: Dictionary = {
   skipToTree: "Skip to Family Tree",
   relationModeBtn: "Check Relation",
   addMember: "Add Member",
-  mobileNavList: "Tree",
-  mobileNavCanvas: "Map",
+  mobileNavList: "Focus",
+  mobileNavCanvas: "Full Map",
   mobileNavRelation: "Relation",
   mobileNavAdd: "Add",
+  viewModeFocus: "Focus View",
+  viewModeMap: "Full Map",
+  focusParentsLabel: (name) => `${name}'s Parents`,
+  focusSpouseParentsLabel: (name) => `${name}'s Parents`,
+  focusSiblingsLabel: (count) => `Siblings (${count})`,
+  focusChildrenLabel: (count) => `Children (${count})`,
+  focusNoParentsYet: "No parents added yet",
+  focusNoChildrenYet: "No children recorded yet",
+  focusNoSpouseYet: "Add spouse",
+  focusOpenBranch: "Open family",
+  focusOnPerson: "Focus",
+  focusBackToRoot: "Grandparents",
+  focusJumpToMe: "Jump to Me",
+  focusInspectProfile: "Profile",
+  focusMarriedTo: (name) => `Spouse: ${name}`,
+  focusAncestryTrailAria: "Lineage navigation path",
+  focusParentsTier: "Parents",
+  focusCurrentHousehold: "Focused Family",
+  minimapAria: "Family tree overview minimap",
   addShort: "Add",
   themeSystem: "Auto",
   themeLight: "Light",
@@ -348,10 +386,29 @@ const FR: Dictionary = {
   skipToTree: "Aller à l'arbre familial",
   relationModeBtn: "Lien de parenté",
   addMember: "Ajouter",
-  mobileNavList: "Arbre",
+  mobileNavList: "Focus",
   mobileNavCanvas: "Carte",
   mobileNavRelation: "Parenté",
   mobileNavAdd: "Ajouter",
+  viewModeFocus: "Vue Focus",
+  viewModeMap: "Carte globale",
+  focusParentsLabel: (name) => `Parents de ${name}`,
+  focusSpouseParentsLabel: (name) => `Parents de ${name}`,
+  focusSiblingsLabel: (count) => `Frères et sœurs (${count})`,
+  focusChildrenLabel: (count) => `Enfants (${count})`,
+  focusNoParentsYet: "Aucun parent ajouté",
+  focusNoChildrenYet: "Aucun enfant enregistré",
+  focusNoSpouseYet: "Ajouter conjoint(e)",
+  focusOpenBranch: "Ouvrir la famille",
+  focusOnPerson: "Centrer",
+  focusBackToRoot: "Grands-parents",
+  focusJumpToMe: "Aller à Moi",
+  focusInspectProfile: "Fiche",
+  focusMarriedTo: (name) => `Conjoint(e) : ${name}`,
+  focusAncestryTrailAria: "Chemin généalogique",
+  focusParentsTier: "Parents",
+  focusCurrentHousehold: "Foyer affiché",
+  minimapAria: "Aperçu global de l'arbre",
   addShort: "Ajouter",
   themeSystem: "Auto",
   themeLight: "Clair",
@@ -506,10 +563,29 @@ const AR: Dictionary = {
   skipToTree: "الانتقال إلى شجرة العائلة",
   relationModeBtn: "صلة القرابة",
   addMember: "إضافة فرد",
-  mobileNavList: "الشجرة",
+  mobileNavList: "التركيز",
   mobileNavCanvas: "الخريطة",
   mobileNavRelation: "القرابة",
   mobileNavAdd: "إضافة",
+  viewModeFocus: "عرض التركيز",
+  viewModeMap: "الخريطة الكاملة",
+  focusParentsLabel: (name) => `والدا ${name}`,
+  focusSpouseParentsLabel: (name) => `والدا ${name}`,
+  focusSiblingsLabel: (count) => `الإخوة والأخوات (${count})`,
+  focusChildrenLabel: (count) => `الأبناء (${count})`,
+  focusNoParentsYet: "لم يُضف الوالدان بعد",
+  focusNoChildrenYet: "لم يُسجّل أبناء بعد",
+  focusNoSpouseYet: "إضافة زوج/زوجة",
+  focusOpenBranch: "فتح الأسرة",
+  focusOnPerson: "تركيز",
+  focusBackToRoot: "الأجداد",
+  focusJumpToMe: "الانتقال إليّ",
+  focusInspectProfile: "الملف",
+  focusMarriedTo: (name) => `الزوج/الزوجة: ${name}`,
+  focusAncestryTrailAria: "مسار النسب",
+  focusParentsTier: "الوالدان",
+  focusCurrentHousehold: "الأسرة الحالية",
+  minimapAria: "خريطة مصغرة للشجرة",
   addShort: "إضافة",
   themeSystem: "تلقائي",
   themeLight: "فاتح",

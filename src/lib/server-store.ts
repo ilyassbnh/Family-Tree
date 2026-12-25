@@ -17,6 +17,7 @@ export interface SharedFamilyRecord {
 }
 
 function hasBlobCredentials(): boolean {
+  if (process.env.KINATLAS_USE_LOCAL_STORE === "1") return false;
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
 

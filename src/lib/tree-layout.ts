@@ -4,13 +4,13 @@ import type {
   Member,
 } from "./types";
 
-export const NODE_WIDTH = 196;
-export const NODE_HEIGHT = 96;
-export const SPOUSE_GAP = 22;
-export const SIBLING_GAP = 24;
-export const LEVEL_GAP = 88;
-export const CANVAS_PAD_X = 72;
-export const CANVAS_PAD_Y = 48;
+export const NODE_WIDTH = 212;
+export const NODE_HEIGHT = 104;
+export const SPOUSE_GAP = 28;
+export const SIBLING_GAP = 26;
+export const LEVEL_GAP = 96;
+export const CANVAS_PAD_X = 76;
+export const CANVAS_PAD_Y = 52;
 
 export interface PositionedNode {
   member: Member;
@@ -35,6 +35,8 @@ export interface SpouseConnector {
   y2: number;
   midX: number;
   midY: number;
+  isCrossUnit?: boolean;
+  pathD?: string;
 }
 
 export interface ParentChildConnector {
@@ -389,7 +391,79 @@ export function computeDimensionTreeLayout(
   let rootCursorX = CANVAS_PAD_X;
   for (const rUnit of rootUnits) {
     assignPositions(rUnit, rootCursorX);
-    rootCursorX += rUnit.subtreeWidth + SIBLING_GAP * 1.5;
+    rootCursorX += rUnit.subtreeWidth + SIBLING_GAP * 2;
+  }
+
+  // Emit cross-unit spouse connectors for spouses who live in separate subtrees
+  // (e.g., when BOTH husband and wife have their own parents recorded in the same dimension!)
+  const connectedSpousePairs = new Set<string>();
+  for (const sp of spouseConnectors) {
+    connectedSpousePairs.add(`${sp.fromId}::${sp.toId}`);
+    connectedSpousePairs.add(`${sp.toId}::${sp.fromId}`);
+  }
+
+  let crossBridgeIndex = 0;
+  for (const edge of state.edges) {
+    if (edge.type !== "spouse") continue;
+    if (!dimMemberSet.has(edge.from) || !dimMemberSet.has(edge.to)) continue;
+    const key = `${edge.from}::${edge.to}`;
+    if (connectedSpousePairs.has(key)) continue;
+
+    const posA = nodePosMap.get(edge.from);
+    const posB = nodePosMap.get(edge.to);
+    if (!posA || !posB) continue;
+
+    connectedSpousePairs.add(key);
+    connectedSpousePairs.add(`${edge.to}::${edge.from}`);
+
+    // Orient left -> right so the connector flows cleanly across the canvas
+    const leftPos = posA.x <= posB.x ? posA : posB;
+    const rightPos = posA.x <= posB.x ? posB : posA;
+
+    const x1 = leftPos.x + leftPos.width;
+    const y1 = Math.round(leftPos.y + leftPos.height / 2);
+    const x2 = rightPos.x;
+    const y2 = Math.round(rightPos.y + rightPos.height / 2);
+
+    // Compute a clean curved marriage bridge arc that stays readable without clashing with cards
+    const sameRow = Math.abs(y1 - y2) < 8;
+    const distance = Math.abs(x2 - x1);
+    let pathD: string;
+    let midX: number;
+    let midY: number;
+
+    if (sameRow && distance <= SPOUSE_GAP * 3) {
+      pathD = `M ${x1} ${y1} L ${x2} ${y2}`;
+      midX = Math.round((x1 + x2) / 2);
+      midY = y1;
+    } else if (sameRow) {
+      // Gentle arched bridge above the cards' center line so it clears any intermediate nodes
+      const archLift = Math.min(54, Math.max(24, Math.round(distance * 0.06))) + crossBridgeIndex * 10;
+      const ctrlY = y1 - archLift;
+      midX = Math.round((x1 + x2) / 2);
+      midY = Math.round((y1 + ctrlY) / 2);
+      pathD = `M ${x1} ${y1} Q ${midX} ${ctrlY} ${x2} ${y2}`;
+      crossBridgeIndex += 1;
+    } else {
+      const cX = Math.round((x1 + x2) / 2);
+      pathD = `M ${x1} ${y1} C ${cX} ${y1}, ${cX} ${y2}, ${x2} ${y2}`;
+      midX = cX;
+      midY = Math.round((y1 + y2) / 2);
+    }
+
+    spouseConnectors.push({
+      id: `sp-cross-${leftPos.member.id}-${rightPos.member.id}`,
+      fromId: leftPos.member.id,
+      toId: rightPos.member.id,
+      x1,
+      y1,
+      x2,
+      y2,
+      midX,
+      midY,
+      isCrossUnit: true,
+      pathD,
+    });
   }
 
   let maxX = 960;

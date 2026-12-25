@@ -15,6 +15,7 @@ import {
   CaretDown,
   CaretUp,
   Crosshair,
+  CrosshairSimple,
   MagnifyingGlass,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
@@ -51,6 +52,7 @@ interface TreeCanvasProps {
   isDark: boolean;
   activeDimensionId: string;
   selectedMemberId: string | null;
+  kinshipLabels: Map<string, string>;
   relationMode: boolean;
   relationPersonAId: string | null;
   relationPersonBId: string | null;
@@ -59,6 +61,7 @@ interface TreeCanvasProps {
   onFocusHandled: () => void;
   onSelectMember: (memberId: string) => void;
   onQuickAddRelative: (anchorMemberId: string) => void;
+  onFocusInNavigator: (memberId: string) => void;
   onEnterDimension: (dimensionId: string, direction: "forward" | "back") => void;
 }
 
@@ -66,6 +69,7 @@ interface MemberNodeCardProps {
   node: PositionedNode;
   locale: Locale;
   t: Dictionary;
+  kinshipLabel?: string;
   isSelected: boolean;
   isDrawerOpenForThis: boolean;
   relationMode: boolean;
@@ -74,6 +78,7 @@ interface MemberNodeCardProps {
   isDimmed: boolean;
   onSelectMember: (id: string) => void;
   onQuickAddRelative: (id: string) => void;
+  onFocusInNavigator: (id: string) => void;
   onEnterDimension: (dimId: string, direction: "forward" | "back") => void;
   onToggleCollapse: (id: string) => void;
 }
@@ -82,6 +87,7 @@ const MemberNodeCard = memo(function MemberNodeCard({
   node,
   locale,
   t,
+  kinshipLabel,
   isSelected,
   isDrawerOpenForThis,
   relationMode,
@@ -90,6 +96,7 @@ const MemberNodeCard = memo(function MemberNodeCard({
   isDimmed,
   onSelectMember,
   onQuickAddRelative,
+  onFocusInNavigator,
   onEnterDimension,
   onToggleCollapse,
 }: MemberNodeCardProps) {
@@ -167,10 +174,15 @@ const MemberNodeCard = memo(function MemberNodeCard({
                 {t.deceasedBadge}
               </span>
             ) : null}
-            <p className="truncate text-[11px] text-[#4b5563] dark:text-[#94a3b8]">
-              {member.job ||
-                (member.isDeceased ? "" : t.memberFallback)}
-            </p>
+            {kinshipLabel ? (
+              <span className="truncate text-[11px] font-semibold text-[#14533c] dark:text-[#6ee7b7]">
+                {kinshipLabel}
+              </span>
+            ) : (
+              <p className="truncate text-[11px] text-[#4b5563] dark:text-[#94a3b8]">
+                {member.job || (member.isDeceased ? "" : t.memberFallback)}
+              </p>
+            )}
           </div>
 
           {(ageLabel && ageLabel !== t.deceasedBadge) || location ? (
@@ -198,20 +210,34 @@ const MemberNodeCard = memo(function MemberNodeCard({
         </span>
       ) : null}
 
-      {/* Quick Add Relative Button (hidden during Relation Mode so tap is crisp) */}
+      {/* Quick Focus & Add Relative Buttons (hidden during Relation Mode so tap is crisp) */}
       {!relationMode ? (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onQuickAddRelative(member.id);
-          }}
-          aria-label={t.addRelativeTo(member.firstName)}
-          title={t.addRelativeTo(member.firstName)}
-          className="absolute -top-2.5 -end-2.5 flex h-6 w-6 items-center justify-center rounded-full border border-[#d1d5db] bg-white text-[#111827] opacity-0 shadow-sm transition-[opacity,background-color,color,border-color,transform] duration-150 hover:border-[#14533c] hover:bg-[#14533c] hover:text-white active:scale-95 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#32443d] dark:bg-[#18221e] dark:text-[#f3f4f6] dark:hover:border-[#1f7a58] dark:hover:bg-[#1f7a58]"
-        >
-          <Plus size={12} weight="bold" aria-hidden="true" />
-        </button>
+        <div className="absolute -top-2.5 -end-2.5 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onFocusInNavigator(member.id);
+            }}
+            aria-label={`${t.focusOnPerson}: ${fullName}`}
+            title={t.focusOnPerson}
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-[#b3d9ca] bg-[#ecf6f2] text-[#14533c] shadow-sm transition-[background-color,color,transform] duration-150 hover:bg-[#14533c] hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#285947] dark:bg-[#132a22] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
+          >
+            <CrosshairSimple size={12} weight="bold" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickAddRelative(member.id);
+            }}
+            aria-label={t.addRelativeTo(member.firstName)}
+            title={t.addRelativeTo(member.firstName)}
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-[#d1d5db] bg-white text-[#111827] shadow-sm transition-[background-color,color,border-color,transform] duration-150 hover:border-[#14533c] hover:bg-[#14533c] hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#32443d] dark:bg-[#18221e] dark:text-[#f3f4f6] dark:hover:border-[#1f7a58] dark:hover:bg-[#1f7a58]"
+          >
+            <Plus size={12} weight="bold" aria-hidden="true" />
+          </button>
+        </div>
       ) : null}
 
       {/* Bottom Chips: Bridge Dimension Portal OR Collapsible Branch Toggle */}
@@ -263,6 +289,7 @@ export function TreeCanvas({
   isDark,
   activeDimensionId,
   selectedMemberId,
+  kinshipLabels,
   relationMode,
   relationPersonAId,
   relationPersonBId,
@@ -271,6 +298,7 @@ export function TreeCanvas({
   onFocusHandled,
   onSelectMember,
   onQuickAddRelative,
+  onFocusInNavigator,
   onEnterDimension,
 }: TreeCanvasProps) {
   const t = useMemo(() => getDictionary(locale), [locale]);
@@ -281,6 +309,13 @@ export function TreeCanvas({
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [cameraSnapshot, setCameraSnapshot] = useState({
+    x: 0,
+    y: 0,
+    scale: 1,
+    vw: 1200,
+    vh: 640,
+  });
   const [searchTerm, setSearchTerm] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
@@ -361,11 +396,23 @@ export function TreeCanvas({
     return pairs;
   }, [highlightedPathIds]);
 
+  const syncCameraSnapshot = useCallback((x: number, y: number, scale: number) => {
+    const viewport = viewportRef.current;
+    setCameraSnapshot({
+      x,
+      y,
+      scale,
+      vw: viewport?.clientWidth || 1200,
+      vh: viewport?.clientHeight || 640,
+    });
+  }, []);
+
   const applyTransform = useCallback(
     (x: number, y: number, scale: number, animate = false) => {
       const clampedScale = Math.min(1.5, Math.max(0.2, scale));
       cameraRef.current = { x, y, scale: clampedScale };
       setZoomPercent(Math.round(clampedScale * 100));
+      syncCameraSnapshot(x, y, clampedScale);
 
       const stage = stageRef.current;
       if (!stage) return;
@@ -383,7 +430,7 @@ export function TreeCanvas({
         gsap.set(stage, { x, y, scale: clampedScale });
       }
     },
-    [reduceMotion]
+    [reduceMotion, syncCameraSnapshot]
   );
 
   const fitTreeToViewport = useCallback(
@@ -554,6 +601,11 @@ export function TreeCanvas({
     if (dragRef.current.active) {
       dragRef.current.active = false;
       setIsDragging(false);
+      syncCameraSnapshot(
+        cameraRef.current.x,
+        cameraRef.current.y,
+        cameraRef.current.scale
+      );
     }
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -644,10 +696,40 @@ export function TreeCanvas({
   );
 
   const hasPathHighlight = highlightedPathIds.length > 0;
-  const lineStrokeBase = isDark ? "#2e413a" : "#cbd5e1";
-  const spouseStrokeBase = isDark ? "#466057" : "#94a3b8";
+  // High-contrast accessible strokes in both dark and light modes so relations stay crisp
+  const lineStrokeBase = isDark ? "#52786a" : "#94a3b8";
+  const spouseStrokeBase = isDark ? "#6ee7b7" : "#14533c";
   const highlightStroke = isDark ? "#34d399" : "#14533c";
-  const spouseCircleBg = isDark ? "#141b18" : "#ffffff";
+  const spouseCircleBg = isDark ? "#132a22" : "#ecf6f2";
+
+  // Interactive Minimap dimensions
+  const minimapW = 196;
+  const minimapH = 92;
+  const minimapScale = Math.min(
+    (minimapW - 12) / Math.max(layout.width, 1),
+    (minimapH - 12) / Math.max(layout.height, 1)
+  );
+  const minimapOffsetX = (minimapW - layout.width * minimapScale) / 2;
+  const minimapOffsetY = (minimapH - layout.height * minimapScale) / 2;
+
+  const handleMinimapClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const worldX = (clickX - minimapOffsetX) / minimapScale;
+    const worldY = (clickY - minimapOffsetY) / minimapScale;
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const scale = cameraRef.current.scale;
+    applyTransform(
+      Math.round(vw / 2 - worldX * scale),
+      Math.round(vh / 2 - worldY * scale),
+      scale,
+      true
+    );
+  };
 
   return (
     <div
@@ -838,8 +920,8 @@ export function TreeCanvas({
           isFullscreen
             ? "flex-1"
             : relationMode
-              ? "h-[460px] sm:h-[540px]"
-              : "h-[calc(100dvh-280px)] min-h-[420px] sm:h-[calc(100dvh-230px)] sm:min-h-[560px]"
+              ? "h-[460px] sm:h-[520px]"
+              : "h-[calc(100dvh-270px)] min-h-[420px] sm:h-[calc(100dvh-250px)] sm:min-h-[500px]"
         } ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
       >
         {layout.nodes.length === 0 ? (
@@ -895,7 +977,7 @@ export function TreeCanvas({
                     d={conn.pathD}
                     fill="none"
                     stroke={isPathHit ? highlightStroke : lineStrokeBase}
-                    strokeWidth={isPathHit ? 3 : 1.75}
+                    strokeWidth={isPathHit ? 3.5 : 2.25}
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     className={`connector-path ${
@@ -911,22 +993,34 @@ export function TreeCanvas({
                 );
                 return (
                   <g key={sp.id}>
-                    <line
-                      x1={sp.x1}
-                      y1={sp.y1}
-                      x2={sp.x2}
-                      y2={sp.y2}
-                      stroke={isPathHit ? highlightStroke : spouseStrokeBase}
-                      strokeWidth={isPathHit ? 3 : 2}
-                      strokeDasharray={isPathHit ? undefined : "4 3"}
-                    />
+                    {sp.pathD ? (
+                      <path
+                        d={sp.pathD}
+                        fill="none"
+                        stroke={isPathHit ? highlightStroke : spouseStrokeBase}
+                        strokeWidth={isPathHit ? 3.5 : 2.25}
+                        strokeDasharray={isPathHit ? undefined : "6 4"}
+                        strokeLinecap="round"
+                        className={isPathHit ? "connector-highlighted" : ""}
+                      />
+                    ) : (
+                      <line
+                        x1={sp.x1}
+                        y1={sp.y1}
+                        x2={sp.x2}
+                        y2={sp.y2}
+                        stroke={isPathHit ? highlightStroke : spouseStrokeBase}
+                        strokeWidth={isPathHit ? 3.5 : 2.5}
+                        strokeDasharray={isPathHit ? undefined : "5 3"}
+                      />
+                    )}
                     <circle
                       cx={sp.midX}
                       cy={sp.midY}
-                      r={4}
+                      r={sp.isCrossUnit ? 6 : 4.5}
                       fill={isPathHit ? highlightStroke : spouseCircleBg}
                       stroke={isPathHit ? highlightStroke : spouseStrokeBase}
-                      strokeWidth={1.75}
+                      strokeWidth={2}
                     />
                   </g>
                 );
@@ -952,6 +1046,7 @@ export function TreeCanvas({
                   node={node}
                   locale={locale}
                   t={t}
+                  kinshipLabel={kinshipLabels.get(node.member.id)}
                   isSelected={selectedMemberId === node.member.id}
                   isDrawerOpenForThis={selectedMemberId === node.member.id}
                   relationMode={relationMode}
@@ -960,6 +1055,7 @@ export function TreeCanvas({
                   isDimmed={isDimmed}
                   onSelectMember={onSelectMember}
                   onQuickAddRelative={onQuickAddRelative}
+                  onFocusInNavigator={onFocusInNavigator}
                   onEnterDimension={onEnterDimension}
                   onToggleCollapse={handleToggleCollapse}
                 />
@@ -967,6 +1063,63 @@ export function TreeCanvas({
             })}
           </div>
         )}
+
+        {/* Interactive Corner Minimap (Desktop) for navigating wide multi-gen trees */}
+        {layout.nodes.length > 4 ? (
+          <div className="absolute bottom-3 left-3 z-20 hidden overflow-hidden rounded-xl border border-[#d1d5db] bg-white/92 p-1.5 shadow-md backdrop-blur-xs md:block dark:border-[#2c3c36] dark:bg-[#111815]/92">
+            <svg
+              width={minimapW}
+              height={minimapH}
+              role="img"
+              aria-label={t.minimapAria}
+              onClick={handleMinimapClick}
+              className="block cursor-pointer"
+            >
+              {layout.nodes.map((n) => (
+                <rect
+                  key={n.member.id}
+                  x={minimapOffsetX + n.x * minimapScale}
+                  y={minimapOffsetY + n.y * minimapScale}
+                  width={Math.max(4, n.width * minimapScale)}
+                  height={Math.max(3, n.height * minimapScale)}
+                  rx={1.5}
+                  fill={
+                    hasPathHighlight && highlightSet.has(n.member.id)
+                      ? highlightStroke
+                      : n.member.isSelf
+                        ? "#14533c"
+                        : isDark
+                          ? "#4b6d60"
+                          : "#94a3b8"
+                  }
+                />
+              ))}
+              {/* Active Viewport Indicator */}
+              <rect
+                x={
+                  minimapOffsetX +
+                  (-cameraSnapshot.x / cameraSnapshot.scale) * minimapScale
+                }
+                y={
+                  minimapOffsetY +
+                  (-cameraSnapshot.y / cameraSnapshot.scale) * minimapScale
+                }
+                width={Math.max(
+                  14,
+                  (cameraSnapshot.vw / cameraSnapshot.scale) * minimapScale
+                )}
+                height={Math.max(
+                  10,
+                  (cameraSnapshot.vh / cameraSnapshot.scale) * minimapScale
+                )}
+                rx={2}
+                fill={isDark ? "rgba(52, 211, 153, 0.14)" : "rgba(20, 83, 60, 0.12)"}
+                stroke={highlightStroke}
+                strokeWidth={1.5}
+              />
+            </svg>
+          </div>
+        ) : null}
 
         {/* Quiet Canvas Usage Hint */}
         <div

@@ -19,10 +19,10 @@ import {
   CaretRight,
   CloudCheck,
   CloudSlash,
+  CrosshairSimple,
   DownloadSimple,
   GitBranch,
   Graph,
-  ListBullets,
   Monitor,
   Moon,
   Plus,
@@ -55,7 +55,7 @@ import {
   SUPPORTED_LOCALES,
   type Locale,
 } from "@/lib/i18n";
-import { findKinship } from "@/lib/kinship";
+import { buildKinshipLabelsMap, findKinship } from "@/lib/kinship";
 import { GRAPH_SCHEMA_VERSION, SEED_FAMILY_GRAPH } from "@/lib/seed-data";
 import {
   applyThemeToDocument,
@@ -69,9 +69,9 @@ import type {
   Member,
   RelativeAttachmentRole,
 } from "@/lib/types";
+import { FocusFamilyView } from "./FocusFamilyView";
 import { MemberDetailDrawer } from "./MemberDetailDrawer";
 import { MemberFormModal } from "./MemberFormModal";
-import { MobileFamilyTree } from "./MobileFamilyTree";
 import { RelationDock } from "./RelationDock";
 import { TreeCanvas } from "./TreeCanvas";
 
@@ -95,9 +95,12 @@ export function FamilyAtlasApp() {
   const [themePref, setThemePref] = useState<ThemePreference>("system");
   const [isDark, setIsDark] = useState(false);
 
-  // On phones (<768px), default to native vertical lineage tree ("list"); user can switch to 2D "canvas" anytime
-  const [mobileDisplayMode, setMobileDisplayMode] = useState<"list" | "canvas">(
-    "list"
+  // Unified Focus Navigator (default on both phone & desktop for large-family clarity) + 2D Full Map
+  const [viewMode, setViewMode] = useState<"focus" | "map">("focus");
+  const [focusedMemberId, setFocusedMemberId] = useState<string>(
+    SEED_FAMILY_GRAPH.dimensions[0]?.rootMemberIds[0] ??
+      SEED_FAMILY_GRAPH.members[0]?.id ??
+      ""
   );
 
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -401,6 +404,31 @@ export function FamilyAtlasApp() {
     [graph.members, activeDimension]
   );
 
+  // Keep focusedMemberId valid whenever activeDimension or remote graph changes
+  const resolvedFocusedMemberId = useMemo(() => {
+    if (
+      focusedMemberId &&
+      activeDimensionMembers.some((m) => m.id === focusedMemberId)
+    ) {
+      return focusedMemberId;
+    }
+    const rootId = activeDimension?.rootMemberIds.find((id) =>
+      activeDimensionMembers.some((m) => m.id === id)
+    );
+    return rootId ?? activeDimensionMembers[0]?.id ?? "";
+  }, [focusedMemberId, activeDimensionMembers, activeDimension]);
+
+  // O(N) kinship label map anchored on "You" (or root if "You" isn't set) so relations are always visible on cards
+  const selfMember = useMemo(
+    () => graph.members.find((m) => m.isSelf) ?? null,
+    [graph.members]
+  );
+
+  const kinshipLabels = useMemo(
+    () => buildKinshipLabelsMap(graph, selfMember?.id, locale),
+    [graph, selfMember?.id, locale]
+  );
+
   const parentDimension = useMemo(() => {
     if (!activeDimension?.parentDimensionId) return null;
     return (
@@ -627,12 +655,27 @@ export function FamilyAtlasApp() {
     (memberId: string) => {
       const target = graph.members.find((m) => m.id === memberId);
       if (!target) return;
+      setFocusedMemberId(memberId);
       if (!target.dimensionIds.includes(graph.activeDimensionId)) {
         const nextDim = target.dimensionIds[0];
         if (nextDim) handleEnterDimension(nextDim, "forward");
         setTimeout(() => setFocusRequestId(memberId), 200);
       } else {
         setFocusRequestId(memberId);
+      }
+    },
+    [graph.members, graph.activeDimensionId, handleEnterDimension]
+  );
+
+  const handleFocusInNavigator = useCallback(
+    (memberId: string) => {
+      const target = graph.members.find((m) => m.id === memberId);
+      if (!target) return;
+      setFocusedMemberId(memberId);
+      setViewMode("focus");
+      if (!target.dimensionIds.includes(graph.activeDimensionId)) {
+        const nextDim = target.dimensionIds[0];
+        if (nextDim) handleEnterDimension(nextDim, "forward");
       }
     },
     [graph.members, graph.activeDimensionId, handleEnterDimension]
@@ -742,8 +785,42 @@ export function FamilyAtlasApp() {
             </span>
           </div>
 
-          {/* Right Controls: Desktop shows Relation + Add; Phone keeps header super clean (Relation + Add live in thumb bottom bar) */}
+          {/* Right Controls: Desktop shows View Switcher + Relation + Add; Phone keeps header super clean */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Desktop Focus View / Full Map Segmented Switcher */}
+            <div
+              role="group"
+              aria-label="View mode"
+              className="hidden items-center rounded-full border border-[#e5e7eb] bg-[#f5f6f7] p-0.5 md:inline-flex dark:border-[#23302b] dark:bg-[#141b18]"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode("focus")}
+                aria-pressed={viewMode === "focus"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  viewMode === "focus"
+                    ? "bg-white text-[#14533c] shadow-2xs dark:bg-[#1f7a58] dark:text-white"
+                    : "text-[#4b5563] hover:text-[#111827] dark:text-[#94a3b8] dark:hover:text-white"
+                }`}
+              >
+                <CrosshairSimple size={14} weight="bold" aria-hidden="true" />
+                <span>{t.viewModeFocus}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("map")}
+                aria-pressed={viewMode === "map"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  viewMode === "map"
+                    ? "bg-white text-[#14533c] shadow-2xs dark:bg-[#1f7a58] dark:text-white"
+                    : "text-[#4b5563] hover:text-[#111827] dark:text-[#94a3b8] dark:hover:text-white"
+                }`}
+              >
+                <Graph size={14} weight="bold" aria-hidden="true" />
+                <span>{t.viewModeMap}</span>
+              </button>
+            </div>
+
             {/* Desktop On-Canvas Relation Toggle */}
             <button
               type="button"
@@ -1005,65 +1082,48 @@ export function FamilyAtlasApp() {
           </ViewTransition>
         ) : null}
 
-        {/* Phone View (<768px): Native Vertical Lineage Tree OR Pinch-to-Zoom 2D Map */}
-        <div className="md:hidden">
-          {mobileDisplayMode === "list" ? (
-            <MobileFamilyTree
-              graph={graph}
-              locale={locale}
-              activeDimensionId={graph.activeDimensionId}
-              selectedMemberId={selectedMemberId}
-              relationMode={relationMode}
-              relationPersonAId={relationPersonAId}
-              relationPersonBId={relationPersonBId}
-              highlightedPathIds={highlightedPathIds}
-              onSelectMember={handleTreeMemberClick}
-              onQuickAddRelative={(anchorId) => openAddModal(anchorId, "child")}
-              onEnterDimension={handleEnterDimension}
-            />
-          ) : (
-            <TreeCanvas
-              graph={graph}
-              locale={locale}
-              isDark={isDark}
-              activeDimensionId={graph.activeDimensionId}
-              selectedMemberId={selectedMemberId}
-              relationMode={relationMode}
-              relationPersonAId={relationPersonAId}
-              relationPersonBId={relationPersonBId}
-              highlightedPathIds={highlightedPathIds}
-              focusRequestMemberId={focusRequestId}
-              onFocusHandled={() => setFocusRequestId(null)}
-              onSelectMember={handleTreeMemberClick}
-              onQuickAddRelative={(anchorId) => openAddModal(anchorId, "child")}
-              onEnterDimension={handleEnterDimension}
-            />
-          )}
-        </div>
-
-        {/* Tablet & Desktop View (>=768px): Full Interactive 2D Tree Canvas */}
-        <div className="hidden md:block">
-          <ViewTransition
-            key={graph.activeDimensionId}
-            enter={{
-              "dimension-forward": "dimension-forward",
-              "dimension-back": "dimension-back",
-              default: "none",
-            }}
-            exit={{
-              "dimension-forward": "dimension-forward",
-              "dimension-back": "dimension-back",
-              default: "none",
-            }}
-            default="none"
-          >
-            <div>
+        {/* Unified Responsive Workspace: Focus Navigator (default on phone & desktop) OR Full 2D Map */}
+        <ViewTransition
+          key={`${graph.activeDimensionId}-${viewMode}`}
+          enter={{
+            "dimension-forward": "dimension-forward",
+            "dimension-back": "dimension-back",
+            default: "none",
+          }}
+          exit={{
+            "dimension-forward": "dimension-forward",
+            "dimension-back": "dimension-back",
+            default: "none",
+          }}
+          default="none"
+        >
+          <div>
+            {viewMode === "focus" ? (
+              <FocusFamilyView
+                graph={graph}
+                locale={locale}
+                activeDimensionId={graph.activeDimensionId}
+                focusedMemberId={resolvedFocusedMemberId}
+                selectedMemberId={selectedMemberId}
+                kinshipLabels={kinshipLabels}
+                relationMode={relationMode}
+                relationPersonAId={relationPersonAId}
+                relationPersonBId={relationPersonBId}
+                highlightedPathIds={highlightedPathIds}
+                onFocusMember={setFocusedMemberId}
+                onInspectMember={handleSelectDrawerMember}
+                onRelationPickMember={handleTreeMemberClick}
+                onAddRelative={(anchorId, role) => openAddModal(anchorId, role)}
+                onEnterDimension={handleEnterDimension}
+              />
+            ) : (
               <TreeCanvas
                 graph={graph}
                 locale={locale}
                 isDark={isDark}
                 activeDimensionId={graph.activeDimensionId}
                 selectedMemberId={selectedMemberId}
+                kinshipLabels={kinshipLabels}
                 relationMode={relationMode}
                 relationPersonAId={relationPersonAId}
                 relationPersonBId={relationPersonBId}
@@ -1072,11 +1132,12 @@ export function FamilyAtlasApp() {
                 onFocusHandled={() => setFocusRequestId(null)}
                 onSelectMember={handleTreeMemberClick}
                 onQuickAddRelative={(anchorId) => openAddModal(anchorId, "child")}
+                onFocusInNavigator={handleFocusInNavigator}
                 onEnterDimension={handleEnterDimension}
               />
-            </div>
-          </ViewTransition>
-        </div>
+            )}
+          </div>
+        </ViewTransition>
       </main>
 
       {/* Compact Family Backup Footer (extra bottom clearance on mobile for thumb nav bar) */}
@@ -1162,17 +1223,17 @@ export function FamilyAtlasApp() {
         <div className="grid h-16 grid-cols-4 items-center px-2">
           <button
             type="button"
-            onClick={() => setMobileDisplayMode("list")}
-            aria-current={mobileDisplayMode === "list" ? "page" : undefined}
+            onClick={() => setViewMode("focus")}
+            aria-current={viewMode === "focus" ? "page" : undefined}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
-              mobileDisplayMode === "list"
+              viewMode === "focus"
                 ? "text-[#14533c] dark:text-[#6ee7b7]"
                 : "text-[#6b7280] dark:text-[#94a3b8]"
             }`}
           >
-            <ListBullets
+            <CrosshairSimple
               size={20}
-              weight={mobileDisplayMode === "list" ? "bold" : "regular"}
+              weight={viewMode === "focus" ? "bold" : "regular"}
               aria-hidden="true"
             />
             <span>{t.mobileNavList}</span>
@@ -1180,17 +1241,17 @@ export function FamilyAtlasApp() {
 
           <button
             type="button"
-            onClick={() => setMobileDisplayMode("canvas")}
-            aria-current={mobileDisplayMode === "canvas" ? "page" : undefined}
+            onClick={() => setViewMode("map")}
+            aria-current={viewMode === "map" ? "page" : undefined}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
-              mobileDisplayMode === "canvas"
+              viewMode === "map"
                 ? "text-[#14533c] dark:text-[#6ee7b7]"
                 : "text-[#6b7280] dark:text-[#94a3b8]"
             }`}
           >
             <Graph
               size={20}
-              weight={mobileDisplayMode === "canvas" ? "bold" : "regular"}
+              weight={viewMode === "map" ? "bold" : "regular"}
               aria-hidden="true"
             />
             <span>{t.mobileNavCanvas}</span>
@@ -1242,6 +1303,7 @@ export function FamilyAtlasApp() {
         onEnterDimension={handleEnterDimension}
         onCreateDimensionFromMember={handleCreateDimension}
         onCompareOnTree={handleCompareOnTree}
+        onFocusInTree={handleFocusInNavigator}
       />
 
       {/* Add / Edit Member Modal / Mobile Bottom Sheet */}

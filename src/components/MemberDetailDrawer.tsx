@@ -6,6 +6,7 @@ import {
   Briefcase,
   CalendarBlank,
   Check,
+  CrosshairSimple,
   GitBranch,
   MapPin,
   PencilSimple,
@@ -52,6 +53,7 @@ interface MemberDetailDrawerProps {
     dimensionName: string
   ) => void;
   onCompareOnTree: (memberId: string) => void;
+  onFocusInTree: (memberId: string) => void;
 }
 
 export function MemberDetailDrawer({
@@ -68,6 +70,7 @@ export function MemberDetailDrawer({
   onEnterDimension,
   onCreateDimensionFromMember,
   onCompareOnTree,
+  onFocusInTree,
 }: MemberDetailDrawerProps) {
   const t = useMemo(() => getDictionary(locale), [locale]);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -469,8 +472,20 @@ export function MemberDetailDrawer({
             )}
           </div>
 
-          {/* Relationship Check on Tree & Destructive Delete */}
+          {/* Focus & Relationship Check on Tree & Destructive Delete */}
           <div className="space-y-2.5 border-t border-[#e5e7eb] pt-4 dark:border-[#23302b]">
+            <button
+              type="button"
+              onClick={() => {
+                onFocusInTree(member.id);
+                onClose();
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#14533c] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0e3d2c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:bg-[#1f7a58] dark:hover:bg-[#27946b]"
+            >
+              <CrosshairSimple size={16} weight="bold" aria-hidden="true" />
+              <span>{t.focusOpenBranch}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onCompareOnTree(member.id)}

@@ -769,3 +769,208 @@ export function findKinship(
     hops,
   };
 }
+
+/**
+ * Single-pass BFS from `anchorId` to compute a concise localized kinship label
+ * for every reachable family member in O(V + E). Used to render subtle
+ * relationship badges directly on family cards without O(N^2) overhead.
+ */
+export function buildKinshipLabelsMap(
+  state: Pick<FamilyGraphState, "members" | "edges">,
+  anchorId: string | null | undefined,
+  locale: Locale = "en"
+): Map<string, string> {
+  const result = new Map<string, string>();
+  if (!anchorId) return result;
+
+  const memberMap = new Map<string, Member>();
+  for (const m of state.members) memberMap.set(m.id, m);
+  if (!memberMap.has(anchorId)) return result;
+
+  const adj = buildAdjacencyMap(state.edges);
+
+  interface BfsEntry {
+    id: string;
+    path: Array<{ fromId: string; toId: string; stepType: "up" | "down" | "spouse" }>;
+  }
+
+  const visited = new Set<string>([anchorId]);
+  const queue: BfsEntry[] = [{ id: anchorId, path: [] }];
+  let head = 0;
+
+  while (head < queue.length) {
+    const current = queue[head++];
+
+    if (current.path.length > 0) {
+      const target = memberMap.get(current.id);
+      if (target) {
+        const label = computeShortTitleFromPath(
+          anchorId,
+          current.path,
+          target,
+          memberMap,
+          locale
+        );
+        if (label) result.set(current.id, label);
+      }
+    }
+
+    const neighbors = adj.get(current.id);
+    if (!neighbors) continue;
+
+    const ordered =
+      neighbors.length > 1
+        ? [...neighbors].sort(
+            (a, b) =>
+              (a.stepType === "spouse" ? 1 : 0) -
+              (b.stepType === "spouse" ? 1 : 0)
+          )
+        : neighbors;
+
+    for (const step of ordered) {
+      if (visited.has(step.nextId)) continue;
+      visited.add(step.nextId);
+      queue.push({
+        id: step.nextId,
+        path: [
+          ...current.path,
+          { fromId: current.id, toId: step.nextId, stepType: step.stepType },
+        ],
+      });
+    }
+  }
+
+  return result;
+}
+
+function computeShortTitleFromPath(
+  fromId: string,
+  foundPath: Array<{ fromId: string; toId: string; stepType: "up" | "down" | "spouse" }>,
+  toMember: Member,
+  memberMap: Map<string, Member>,
+  locale: Locale
+): string {
+  const spouseCount = foundPath.filter((h) => h.stepType === "spouse").length;
+
+  if (spouseCount === 0) {
+    let seenDown = false;
+    let monotonic = true;
+    let upCount = 0;
+    let downCount = 0;
+    for (const h of foundPath) {
+      if (h.stepType === "up") {
+        if (seenDown) {
+          monotonic = false;
+          break;
+        }
+        upCount += 1;
+      } else if (h.stepType === "down") {
+        seenDown = true;
+        downCount += 1;
+      }
+    }
+
+    if (monotonic) {
+      const nodes: Member[] = [];
+      const start = memberMap.get(fromId);
+      if (start) nodes.push(start);
+      for (const h of foundPath) {
+        const m = memberMap.get(h.toId);
+        if (m) nodes.push(m);
+      }
+      return resolveBloodRelation(
+        upCount,
+        downCount,
+        toMember.gender,
+        nodes,
+        locale
+      ).title;
+    }
+
+    return collapseBloodSegment(
+      foundPath as Array<{ fromId: string; toId: string; stepType: "up" | "down" }>,
+      fromId,
+      memberMap,
+      locale
+    );
+  }
+
+  const phraseParts: string[] = [];
+  let segmentStartId = fromId;
+  let bloodBuffer: Array<{ stepType: "up" | "down"; toId: string }> = [];
+
+  const flushBlood = () => {
+    if (bloodBuffer.length > 0) {
+      phraseParts.push(
+        collapseBloodSegment(bloodBuffer, segmentStartId, memberMap, locale)
+      );
+      segmentStartId = bloodBuffer[bloodBuffer.length - 1].toId;
+      bloodBuffer = [];
+    }
+  };
+
+  for (const h of foundPath) {
+    if (h.stepType === "spouse") {
+      flushBlood();
+      const spouseTarget = memberMap.get(h.toId);
+      if (spouseTarget) {
+        phraseParts.push(describeSingleStep("spouse", spouseTarget, locale));
+      }
+      segmentStartId = h.toId;
+    } else {
+      bloodBuffer.push({ stepType: h.stepType, toId: h.toId });
+    }
+  }
+  flushBlood();
+
+  const joined = joinPossessive(phraseParts, locale);
+  if (locale === "en" && phraseParts.length === 2) {
+    const [p0, p1] = phraseParts;
+    if (p0 === "Husband" || p0 === "Wife" || p0 === "Spouse") {
+      if (p1 === "Father") return "Father-in-law";
+      if (p1 === "Mother") return "Mother-in-law";
+      if (p1 === "Brother") return "Brother-in-law";
+      if (p1 === "Sister") return "Sister-in-law";
+    } else if (
+      (p0 === "Brother" || p0 === "Sister") &&
+      (p1 === "Wife" || p1 === "Husband" || p1 === "Spouse")
+    ) {
+      return gendered(
+        toMember.gender,
+        "Brother-in-law",
+        "Sister-in-law",
+        "Sibling-in-law"
+      );
+    } else if (
+      (p0 === "Son" || p0 === "Daughter") &&
+      (p1 === "Wife" || p1 === "Husband" || p1 === "Spouse")
+    ) {
+      return gendered(
+        toMember.gender,
+        "Son-in-law",
+        "Daughter-in-law",
+        "Child-in-law"
+      );
+    }
+  } else if (locale === "fr" && phraseParts.length === 2) {
+    const [p0, p1] = phraseParts;
+    if (p0 === "Mari" || p0 === "Épouse" || p0 === "Conjoint(e)") {
+      if (p1 === "Père") return "Beau-père";
+      if (p1 === "Mère") return "Belle-mère";
+      if (p1 === "Frère") return "Beau-frère";
+      if (p1 === "Sœur") return "Belle-sœur";
+    } else if (
+      (p0 === "Frère" || p0 === "Sœur") &&
+      (p1 === "Mari" || p1 === "Épouse" || p1 === "Conjoint(e)")
+    ) {
+      return gendered(
+        toMember.gender,
+        "Beau-frère",
+        "Belle-sœur",
+        "Beau-frère / Belle-sœur"
+      );
+    }
+  }
+
+  return joined;
+}
