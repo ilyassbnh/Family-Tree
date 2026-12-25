@@ -46,6 +46,8 @@ import {
 } from "@/lib/name-i18n";
 import {
   computeDimensionTreeLayout,
+  NODE_HEIGHT,
+  NODE_WIDTH,
   type PositionedNode,
 } from "@/lib/tree-layout";
 import type { FamilyGraphState, Member } from "@/lib/types";
@@ -983,6 +985,37 @@ export function TreeCanvas({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 overflow-visible"
             >
+              {/* Subtle Couple Halo Frames behind adjacent married partners so couples pop out instantly */}
+              {layout.spouseConnectors
+                .filter((sp) => !sp.isCrossUnit)
+                .map((sp) => {
+                  const leftX = sp.x1 - NODE_WIDTH;
+                  const topY = sp.y1 - NODE_HEIGHT / 2;
+                  const totalW = sp.x2 + NODE_WIDTH - leftX;
+                  return (
+                    <rect
+                      key={`halo-${sp.id}`}
+                      x={leftX - 8}
+                      y={topY - 8}
+                      width={totalW + 16}
+                      height={NODE_HEIGHT + 16}
+                      rx={22}
+                      fill={
+                        isDark
+                          ? "rgba(52, 211, 153, 0.055)"
+                          : "rgba(20, 83, 60, 0.045)"
+                      }
+                      stroke={
+                        isDark
+                          ? "rgba(110, 231, 183, 0.34)"
+                          : "rgba(20, 83, 60, 0.24)"
+                      }
+                      strokeWidth={1.5}
+                      strokeDasharray="6 4"
+                    />
+                  );
+                })}
+
               {layout.parentChildConnectors.map((conn) => {
                 const isPathHit = conn.parentIds.some((pid) =>
                   highlightEdgePairs.has(`${pid}::${conn.childId}`)
