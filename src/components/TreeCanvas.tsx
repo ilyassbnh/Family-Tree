@@ -511,12 +511,31 @@ export function TreeCanvas({
     [layout.nodes, applyTransform]
   );
 
-  // Initial / dimension / collapse camera framing
+  // Initial / dimension / fullscreen / phone orientation-change camera framing
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       fitTreeToViewport(false, true);
     });
-    return () => cancelAnimationFrame(raf);
+    const el = viewportRef.current;
+    let lastW = el?.clientWidth ?? 0;
+    let lastH = el?.clientHeight ?? 0;
+    const ro =
+      typeof ResizeObserver !== "undefined" && el
+        ? new ResizeObserver(() => {
+            const nw = el.clientWidth;
+            const nh = el.clientHeight;
+            if (Math.abs(nw - lastW) > 80 || Math.abs(nh - lastH) > 80) {
+              lastW = nw;
+              lastH = nh;
+              fitTreeToViewport(false, true);
+            }
+          })
+        : null;
+    if (ro && el) ro.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
   }, [activeDimensionId, fitTreeToViewport, isFullscreen]);
 
   // Handle external focus request (e.g., clicking a relative in the Relation Dock chain)
@@ -762,10 +781,10 @@ export function TreeCanvas({
           : "relative flex flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white dark:border-[#23302b] dark:bg-[#141b18]"
       }
     >
-      {/* Canvas Top Control Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#e5e7eb] bg-white px-3.5 py-2.5 dark:border-[#23302b] dark:bg-[#141b18]">
+      {/* Canvas Top Control Strip (single compact line on landscape phones!) */}
+      <div className="kin-canvas-bar flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] bg-white px-3 py-2 dark:border-[#23302b] dark:bg-[#141b18]">
         {/* Search Jump Input */}
-        <div className="relative w-full max-w-xs">
+        <div className="relative min-w-[150px] flex-1 sm:max-w-xs">
           <label htmlFor="canvas-member-search" className="sr-only">
             {t.searchJumpAria}
           </label>
@@ -850,7 +869,7 @@ export function TreeCanvas({
         </div>
 
         {/* Zoom, Fold & Navigation Controls */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
           {collapsibleGen2Ids.length > 0 || anyCollapsed ? (
             <button
               type="button"
@@ -938,8 +957,8 @@ export function TreeCanvas({
           isFullscreen
             ? "flex-1"
             : relationMode
-              ? "h-[460px] sm:h-[520px]"
-              : "h-[calc(100dvh-270px)] min-h-[420px] sm:h-[calc(100dvh-250px)] sm:min-h-[500px]"
+              ? "kin-canvas-stage kin-canvas-stage-relation"
+              : "kin-canvas-stage"
         } ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
       >
         {layout.nodes.length === 0 ? (
@@ -1113,9 +1132,9 @@ export function TreeCanvas({
           </div>
         )}
 
-        {/* Interactive Corner Minimap (Desktop) for navigating wide multi-gen trees */}
+        {/* Interactive Corner Minimap (Desktop tall screens; hidden on short phone landscape) */}
         {layout.nodes.length > 4 ? (
-          <div className="absolute bottom-3 left-3 z-20 hidden overflow-hidden rounded-xl border border-[#d1d5db] bg-white/92 p-1.5 shadow-md backdrop-blur-xs md:block dark:border-[#2c3c36] dark:bg-[#111815]/92">
+          <div className="kin-minimap absolute bottom-3 left-3 z-20 hidden overflow-hidden rounded-xl border border-[#d1d5db] bg-white/92 p-1.5 shadow-md backdrop-blur-xs md:block dark:border-[#2c3c36] dark:bg-[#111815]/92">
             <svg
               width={minimapW}
               height={minimapH}
@@ -1173,7 +1192,7 @@ export function TreeCanvas({
         {/* Quiet Canvas Usage Hint */}
         <div
           dir={isRtlLocale(locale) ? "rtl" : "ltr"}
-          className="pointer-events-none absolute right-3 bottom-3 hidden rounded-full border border-[#e5e7eb] bg-white/90 px-3 py-1 text-[11px] font-medium text-[#6b7280] sm:block dark:border-[#24322d] dark:bg-[#141b18]/90 dark:text-[#94a3b8]"
+          className="kin-canvas-hint pointer-events-none absolute right-3 bottom-3 hidden rounded-full border border-[#e5e7eb] bg-white/90 px-3 py-1 text-[11px] font-medium text-[#6b7280] sm:block dark:border-[#24322d] dark:bg-[#141b18]/90 dark:text-[#94a3b8]"
         >
           {relationMode ? t.canvasRelationHint : t.canvasHint}
         </div>

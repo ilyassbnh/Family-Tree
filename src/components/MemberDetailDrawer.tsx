@@ -152,7 +152,7 @@ export function MemberDetailDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#111827]/40 backdrop-blur-[2px] sm:items-stretch sm:justify-end dark:bg-black/60"
+      className="kin-drawer-overlay fixed inset-0 z-50 flex items-end justify-center bg-[#111827]/40 backdrop-blur-[2px] sm:items-stretch sm:justify-end dark:bg-black/60"
       role="dialog"
       aria-modal="true"
       aria-labelledby="member-drawer-title"
@@ -160,7 +160,7 @@ export function MemberDetailDrawer({
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e5e7eb] bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-full sm:max-h-full sm:rounded-none sm:border-t-0 sm:border-s dark:border-[#23302b] dark:bg-[#121916]"
+        className="kin-drawer-sheet flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-t-3xl border-t border-[#e5e7eb] bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:h-full sm:max-h-full sm:rounded-none sm:border-t-0 sm:border-s dark:border-[#23302b] dark:bg-[#121916]"
       >
         {/* Top Bar */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#e5e7eb] bg-white/95 px-6 py-4 backdrop-blur-xs dark:border-[#23302b] dark:bg-[#121916]/95">

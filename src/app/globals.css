@@ -220,3 +220,90 @@
     animation-delay: 0s !important;
   }
 }
+
+/* =========================================================
+   Phone Landscape Ergonomics (max-height <= 520px)
+   Maximizes map canvas height & keeps chrome single-line
+   ========================================================= */
+.kin-canvas-stage {
+  height: calc(100dvh - 196px);
+  min-height: 360px;
+}
+.kin-canvas-stage.kin-canvas-stage-relation {
+  height: 440px;
+  min-height: 300px;
+}
+
+@media (min-width: 768px) {
+  .kin-canvas-stage {
+    height: calc(100dvh - 152px);
+    min-height: 500px;
+  }
+  .kin-canvas-stage.kin-canvas-stage-relation {
+    height: calc(100dvh - 300px);
+    min-height: 360px;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .kin-header {
+    height: 44px !important;
+  }
+  .kin-main {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+    gap: 6px !important;
+  }
+  .kin-canvas-bar {
+    padding: 5px 8px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .kin-canvas-bar button {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    font-size: 11px !important;
+  }
+  .kin-canvas-bar input {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    font-size: 12px !important;
+  }
+  .kin-canvas-stage,
+  .kin-canvas-stage.kin-canvas-stage-relation {
+    height: calc(100dvh - 152px) !important;
+    min-height: 190px !important;
+  }
+  .kin-mobile-nav-inner {
+    height: 44px !important;
+  }
+  .kin-mobile-nav-btn {
+    flex-direction: row !important;
+    gap: 5px !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+  .kin-minimap,
+  .kin-canvas-hint {
+    display: none !important;
+  }
+  .kin-drawer-overlay {
+    align-items: stretch !important;
+    justify-content: flex-end !important;
+  }
+  .kin-drawer-sheet {
+    max-height: 100dvh !important;
+    height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (min-width: 768px) {
+  .kin-canvas-stage,
+  .kin-canvas-stage.kin-canvas-stage-relation {
+    height: calc(100dvh - 104px) !important;
+    min-height: 220px !important;
+  }
+}

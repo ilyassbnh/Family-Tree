@@ -25,7 +25,6 @@ import {
   Monitor,
   Moon,
   Plus,
-  Sparkle,
   Sun,
   TreeStructure,
   UploadSimple,
@@ -761,20 +760,50 @@ export function FamilyAtlasApp() {
         {t.skipToTree}
       </a>
 
-      {/* Clean Single-Line Header (Spacious on Phones & Desktops) */}
+      {/* Clean Single-Line Header (Compact on Portrait & Landscape Phones + Desktops) */}
       <header
         style={{ viewTransitionName: "persistent-nav" }}
-        className="sticky top-0 z-40 h-14 border-b border-[#e5e7eb] bg-white/95 backdrop-blur-md sm:h-16 dark:border-[#23302b] dark:bg-[#0b0f0e]/95"
+        className="kin-header sticky top-0 z-40 h-14 border-b border-[#e5e7eb] bg-white/95 backdrop-blur-md sm:h-15 dark:border-[#23302b] dark:bg-[#0b0f0e]/95"
       >
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
-          {/* Brand Mark */}
+        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:gap-3 sm:px-6">
+          {/* Brand Mark + Compact Live Sync Pill */}
           <div className="flex shrink-0 items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#14533c] text-white dark:bg-[#1f7a58]">
-              <TreeStructure size={18} weight="bold" aria-hidden="true" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#14533c] text-white sm:h-8 sm:w-8 sm:rounded-xl dark:bg-[#1f7a58]">
+              <TreeStructure size={17} weight="bold" aria-hidden="true" />
             </span>
-            <span className="text-base font-semibold tracking-tight text-[#111827] dark:text-[#f3f4f6]">
+            <span className="text-sm font-semibold tracking-tight text-[#111827] sm:text-base dark:text-[#f3f4f6]">
               KinAtlas
             </span>
+            <button
+              type="button"
+              onClick={() => void fetchSharedGraph()}
+              aria-label={t.syncRefreshAria}
+              title={t.syncRefreshAria}
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                syncStatus === "offline"
+                  ? "border-[#fecaca] bg-[#fef2f2] text-[#991b1b] dark:border-[#7f1d1d] dark:bg-[#2a1215] dark:text-[#fca5a5]"
+                  : "border-[#b3d9ca] bg-[#ecf6f2] text-[#14533c] hover:bg-[#14533c] hover:text-white dark:border-[#285947] dark:bg-[#132a22] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
+              }`}
+            >
+              {syncStatus === "offline" ? (
+                <CloudSlash size={12} aria-hidden="true" />
+              ) : syncStatus === "saving" || syncStatus === "loading" ? (
+                <ArrowsClockwise
+                  size={12}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <CloudCheck size={12} weight="bold" aria-hidden="true" />
+              )}
+              <span className="hidden lg:inline">
+                {syncStatus === "offline"
+                  ? t.syncOffline
+                  : syncStatus === "saving" || syncStatus === "loading"
+                    ? t.syncSaving
+                    : t.syncLive}
+              </span>
+            </button>
           </div>
 
           {/* Right Controls: Desktop shows View Switcher + Relation + Add; Phone keeps header super clean */}
@@ -818,14 +847,15 @@ export function FamilyAtlasApp() {
               type="button"
               onClick={toggleRelationMode}
               aria-pressed={relationMode}
-              className={`hidden items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] md:inline-flex ${
+              className={`hidden items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] md:inline-flex lg:px-3.5 lg:py-2 lg:text-sm ${
                 relationMode
                   ? "bg-[#14533c] text-white dark:bg-[#1f7a58]"
                   : "border border-[#d1d5db] bg-white text-[#111827] hover:border-[#14533c] hover:text-[#14533c] dark:border-[#2c3c36] dark:bg-[#141b18] dark:text-[#f3f4f6] dark:hover:border-[#34d399] dark:hover:text-[#6ee7b7]"
               }`}
             >
               <GitBranch size={15} weight="bold" aria-hidden="true" />
-              <span>{t.relationModeBtn}</span>
+              <span className="hidden lg:inline">{t.relationModeBtn}</span>
+              <span className="lg:hidden">{t.mobileNavRelation}</span>
             </button>
 
             {/* Language Switcher (EN / FR / ع) */}
@@ -871,17 +901,18 @@ export function FamilyAtlasApp() {
               ) : (
                 <Sun size={16} weight="fill" aria-hidden="true" />
               )}
-              <span className="hidden md:inline">{themeLabel}</span>
+              <span className="hidden lg:inline">{themeLabel}</span>
             </button>
 
             {/* Desktop Add Member CTA */}
             <button
               type="button"
               onClick={() => openAddModal()}
-              className="hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-[#14533c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0e3d2c] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] focus-visible:ring-offset-2 md:inline-flex dark:bg-[#1f7a58] dark:hover:bg-[#27946b]"
+              className="hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-[#14533c] px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#0e3d2c] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] focus-visible:ring-offset-2 md:inline-flex lg:px-4 lg:py-2 lg:text-sm dark:bg-[#1f7a58] dark:hover:bg-[#27946b]"
             >
               <Plus size={15} weight="bold" aria-hidden="true" />
-              <span>{t.addMember}</span>
+              <span className="hidden lg:inline">{t.addMember}</span>
+              <span className="lg:hidden">{t.addShort}</span>
             </button>
           </div>
         </div>
@@ -890,107 +921,48 @@ export function FamilyAtlasApp() {
       {/* Main Family Tree Workspace */}
       <main
         id="atlas-workspace"
-        className="mx-auto w-full max-w-[1440px] flex-1 space-y-3 px-3 py-3 sm:space-y-3.5 sm:px-6 sm:py-5"
+        className="kin-main mx-auto w-full max-w-[1440px] flex-1 space-y-2.5 ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] py-2.5 sm:space-y-3 sm:px-6 sm:py-3.5"
       >
-        {/* Dimension Header & Switcher */}
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-[#e5e7eb] bg-white px-3.5 py-3 sm:px-4 sm:py-3.5 lg:flex-row lg:items-center lg:justify-between dark:border-[#23302b] dark:bg-[#141b18]">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#6b7280] dark:text-[#94a3b8]">
-              {parentDimension ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleEnterDimension(parentDimension.id, "back")
-                    }
-                    className="inline-flex items-center gap-1 rounded-full bg-[#f5f6f7] px-2.5 py-1 font-semibold text-[#111827] dark:bg-[#101513] dark:text-[#f3f4f6]"
-                  >
-                    {rtl ? (
-                      <ArrowRight size={12} weight="bold" aria-hidden="true" />
-                    ) : (
-                      <ArrowLeft size={12} weight="bold" aria-hidden="true" />
-                    )}
-                    <span>
-                      {getLocalizedDimension(parentDimension, locale).name}
-                    </span>
-                  </button>
-                  {rtl ? (
-                    <CaretLeft size={12} aria-hidden="true" />
-                  ) : (
-                    <CaretRight size={12} aria-hidden="true" />
-                  )}
-                  {bridgeMember ? (
-                    <>
-                      <span>
-                        {t.viaBridge(getLocalizedFullName(bridgeMember, locale))}
-                      </span>
-                      {rtl ? (
-                        <CaretLeft size={12} aria-hidden="true" />
-                      ) : (
-                        <CaretRight size={12} aria-hidden="true" />
-                      )}
-                    </>
-                  ) : null}
-                </>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[#14533c] dark:text-[#6ee7b7]">
-                  <Sparkle size={12} weight="fill" aria-hidden="true" />
-                  <span>{t.activeDimensionLabel}</span>
-                </span>
-              )}
-            </div>
-
-            <div className="mt-0.5 flex items-baseline justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-semibold tracking-tight text-[#111827] sm:text-2xl dark:text-[#f3f4f6]">
-                  {activeDimLocalized.name}
-                </h1>
+        {/* Compact Dimension Switcher Bar (ONLY shown when multiple family dimensions exist) */}
+        {graph.dimensions.length > 1 ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e5e7eb] bg-white px-3 py-2 dark:border-[#23302b] dark:bg-[#141b18]">
+            {parentDimension ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#6b7280] dark:text-[#94a3b8]">
                 <button
                   type="button"
-                  onClick={() => void fetchSharedGraph()}
-                  aria-label={t.syncRefreshAria}
-                  title={t.syncRefreshAria}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                    syncStatus === "offline"
-                      ? "border-[#fecaca] bg-[#fef2f2] text-[#991b1b] dark:border-[#7f1d1d] dark:bg-[#2a1215] dark:text-[#fca5a5]"
-                      : "border-[#b3d9ca] bg-[#ecf6f2] text-[#14533c] hover:bg-[#14533c] hover:text-white dark:border-[#285947] dark:bg-[#132a22] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
-                  }`}
+                  onClick={() =>
+                    handleEnterDimension(parentDimension.id, "back")
+                  }
+                  className="inline-flex items-center gap-1 rounded-full bg-[#f5f6f7] px-2.5 py-1 font-semibold text-[#111827] dark:bg-[#101513] dark:text-[#f3f4f6]"
                 >
-                  {syncStatus === "offline" ? (
-                    <CloudSlash size={12} aria-hidden="true" />
-                  ) : syncStatus === "saving" || syncStatus === "loading" ? (
-                    <ArrowsClockwise
-                      size={12}
-                      className="animate-spin"
-                      aria-hidden="true"
-                    />
+                  {rtl ? (
+                    <ArrowRight size={12} weight="bold" aria-hidden="true" />
                   ) : (
-                    <CloudCheck size={12} weight="bold" aria-hidden="true" />
+                    <ArrowLeft size={12} weight="bold" aria-hidden="true" />
                   )}
                   <span>
-                    {syncStatus === "offline"
-                      ? t.syncOffline
-                      : syncStatus === "saving" || syncStatus === "loading"
-                        ? t.syncSaving
-                        : t.syncLive}
+                    {getLocalizedDimension(parentDimension, locale).name}
                   </span>
                 </button>
+                {bridgeMember ? (
+                  <>
+                    {rtl ? (
+                      <CaretLeft size={12} aria-hidden="true" />
+                    ) : (
+                      <CaretRight size={12} aria-hidden="true" />
+                    )}
+                    <span>
+                      {t.viaBridge(getLocalizedFullName(bridgeMember, locale))}
+                    </span>
+                  </>
+                ) : null}
               </div>
-              <span className="tabular-nums shrink-0 rounded-full bg-[#ecf6f2] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#14533c] lg:hidden dark:bg-[#132a22] dark:text-[#6ee7b7]">
-                {activeDimensionMembers.length}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-[#4b5563] sm:text-sm dark:text-[#94a3b8]">
-              {activeDimLocalized.subtitle}
-            </p>
-          </div>
+            ) : null}
 
-          {/* Dimension Pills (horizontal scroll on phones if multiple dimensions exist) */}
-          {graph.dimensions.length > 1 ? (
             <div
               role="tablist"
               aria-label={t.familyDimensionsTitle}
-              className="flex items-center gap-2 overflow-x-auto pb-0.5"
+              className="flex items-center gap-1.5 overflow-x-auto"
             >
               {graph.dimensions.map((dim) => {
                 const isActive = dim.id === graph.activeDimensionId;
@@ -1013,7 +985,7 @@ export function FamilyAtlasApp() {
                         isBack ? "back" : "forward"
                       );
                     }}
-                    className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                       isActive
                         ? "bg-[#14533c] text-white dark:bg-[#1f7a58]"
                         : "border border-[#e5e7eb] bg-[#f9fafb] text-[#374151] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1]"
@@ -1033,15 +1005,8 @@ export function FamilyAtlasApp() {
                 );
               })}
             </div>
-          ) : (
-            <span className="tabular-nums hidden shrink-0 items-center gap-2 rounded-full bg-[#14533c] px-3.5 py-1.5 text-xs font-semibold text-white lg:inline-flex dark:bg-[#1f7a58]">
-              <span>{activeDimLocalized.name}</span>
-              <span className="rounded-full bg-white/20 px-1.5 py-0.5 font-mono text-[10px]">
-                {activeDimensionMembers.length}
-              </span>
-            </span>
-          )}
-        </div>
+          </div>
+        ) : null}
 
         {/* Visual On-Tree Relation Dock (when active) */}
         {relationMode ? (
@@ -1198,24 +1163,24 @@ export function FamilyAtlasApp() {
         </div>
       ) : null}
 
-      {/* Native-Style Sticky Bottom Thumb Bar (Phones <768px) */}
+      {/* Native-Style Sticky Bottom Thumb Bar (Phones <768px; auto-compacts in landscape) */}
       <nav
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e5e7eb] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden dark:border-[#23302b] dark:bg-[#0b0f0e]/95"
       >
-        <div className="grid h-16 grid-cols-4 items-center px-2">
+        <div className="kin-mobile-nav-inner grid h-15 grid-cols-4 items-center px-2">
           <button
             type="button"
             onClick={() => setViewMode("map")}
             aria-current={viewMode === "map" ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
+            className={`kin-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
               viewMode === "map"
                 ? "text-[#14533c] dark:text-[#6ee7b7]"
                 : "text-[#6b7280] dark:text-[#94a3b8]"
             }`}
           >
             <Graph
-              size={20}
+              size={19}
               weight={viewMode === "map" ? "bold" : "regular"}
               aria-hidden="true"
             />
@@ -1226,14 +1191,14 @@ export function FamilyAtlasApp() {
             type="button"
             onClick={() => setViewMode("focus")}
             aria-current={viewMode === "focus" ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
+            className={`kin-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
               viewMode === "focus"
                 ? "text-[#14533c] dark:text-[#6ee7b7]"
                 : "text-[#6b7280] dark:text-[#94a3b8]"
             }`}
           >
             <CrosshairSimple
-              size={20}
+              size={19}
               weight={viewMode === "focus" ? "bold" : "regular"}
               aria-hidden="true"
             />
@@ -1244,14 +1209,14 @@ export function FamilyAtlasApp() {
             type="button"
             onClick={toggleRelationMode}
             aria-pressed={relationMode}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
+            className={`kin-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
               relationMode
                 ? "text-[#14533c] dark:text-[#6ee7b7]"
                 : "text-[#6b7280] dark:text-[#94a3b8]"
             }`}
           >
             <GitBranch
-              size={20}
+              size={19}
               weight={relationMode ? "bold" : "regular"}
               aria-hidden="true"
             />
@@ -1261,7 +1226,7 @@ export function FamilyAtlasApp() {
           <button
             type="button"
             onClick={() => openAddModal()}
-            className="flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#14533c] dark:text-[#6ee7b7]"
+            className="kin-mobile-nav-btn flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold text-[#14533c] dark:text-[#6ee7b7]"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#14533c] text-white dark:bg-[#1f7a58]">
               <Plus size={14} weight="bold" aria-hidden="true" />
