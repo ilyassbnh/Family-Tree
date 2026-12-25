@@ -20,10 +20,14 @@ export function loadSelfMemberId(): string | null {
   }
 }
 
-export function saveSelfMemberId(memberId: string): void {
+export function saveSelfMemberId(memberId: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(SELF_STORAGE_KEY, memberId);
+    if (memberId) {
+      window.localStorage.setItem(SELF_STORAGE_KEY, memberId);
+    } else {
+      window.localStorage.removeItem(SELF_STORAGE_KEY);
+    }
   } catch {
     // ignore
   }
@@ -36,9 +40,7 @@ export function applySelfMemberFlag(
   const validSelf =
     selfMemberId && graph.members.some((m) => m.id === selfMemberId)
       ? selfMemberId
-      : graph.members.find((m) => m.id === "m-gc-1")?.id ??
-        graph.members[0]?.id ??
-        null;
+      : null;
   return {
     ...graph,
     members: graph.members.map((m) => ({

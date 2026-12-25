@@ -70,7 +70,6 @@ function buildUserFamilySeed(): FamilyGraphState {
         firstName: `Grandchild ${grandchildIdx}`,
         lastName: "",
         gender: grandchildIdx % 2 === 1 ? "male" : "female",
-        isSelf: grandchildIdx === 1,
         dimensionIds: [dimId],
       });
       edges.push({

@@ -593,16 +593,20 @@ export function FamilyAtlasApp() {
   );
 
   const handleSetSelf = useCallback(
-    (memberId: string) => {
-      const target = graph.members.find((m) => m.id === memberId);
+    (memberId: string | null) => {
       selfMemberIdRef.current = memberId;
       saveSelfMemberId(memberId);
+      if (!memberId) {
+        setGraph((prev) => applySelfMemberFlag(prev, null));
+        return;
+      }
+      const target = graph.members.find((m) => m.id === memberId);
       setGraph((prev) => setMemberAsSelf(prev, memberId));
       if (target) {
         showToast(t.toastSetSelf(getLocalizedFullName(target, locale)));
       }
     },
-    [graph.members, showToast, t]
+    [graph.members, showToast, t, locale]
   );
 
   const handleCreateDimension = useCallback(

@@ -111,6 +111,7 @@ export interface Dictionary {
   closeProfileAria: string;
   yourRelation: (title: string) => string;
   markAsMe: string;
+  unmarkAsMe: string;
   ageAndBirth: string;
   profession: string;
   cityAndCountry: string;
@@ -285,6 +286,7 @@ const EN: Dictionary = {
   closeProfileAria: "Close member profile",
   yourRelation: (t) => `Your ${t}`,
   markAsMe: "Mark as Me",
+  unmarkAsMe: "Remove \"Me\"",
   ageAndBirth: "Age & Birth Year",
   profession: "Profession",
   cityAndCountry: "City & Country",
@@ -463,6 +465,7 @@ const FR: Dictionary = {
   closeProfileAria: "Fermer la fiche",
   yourRelation: (t) => `Votre ${t.toLowerCase()}`,
   markAsMe: "Définir comme Moi",
+  unmarkAsMe: "Retirer « Moi »",
   ageAndBirth: "Âge & Naissance",
   profession: "Profession",
   cityAndCountry: "Ville & Pays",
@@ -640,6 +643,7 @@ const AR: Dictionary = {
   closeProfileAria: "إغلاق الملف",
   yourRelation: (t) => `قرابته لك: ${t}`,
   markAsMe: "تحديد كـ «أنا»",
+  unmarkAsMe: "إزالة «أنا»",
   ageAndBirth: "العمر وسنة الميلاد",
   profession: "المهنة",
   cityAndCountry: "المدينة والدولة",

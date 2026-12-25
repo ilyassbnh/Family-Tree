@@ -50,7 +50,7 @@ interface MemberDetailDrawerProps {
   onEditMember: (member: Member) => void;
   onAddRelative: (anchorMemberId: string, role: RelativeAttachmentRole) => void;
   onDeleteMember: (memberId: string) => void;
-  onSetSelf: (memberId: string) => void;
+  onSetSelf: (memberId: string | null) => void;
   onEnterDimension: (dimensionId: string, direction: "forward" | "back") => void;
   onCreateDimensionFromMember: (
     bridgeMemberId: string,
@@ -228,8 +228,17 @@ export function MemberDetailDrawer({
                 </button>
               ) : null}
 
-              {!member.isSelf ? (
-                <div className="mt-2">
+              <div className="mt-2">
+                {member.isSelf ? (
+                  <button
+                    type="button"
+                    onClick={() => onSetSelf(null)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#6b7280] transition-colors hover:text-[#c81e1e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:text-[#94a3b8] dark:hover:text-[#f87171]"
+                  >
+                    <X size={13} aria-hidden="true" />
+                    <span>{t.unmarkAsMe}</span>
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => onSetSelf(member.id)}
@@ -238,8 +247,8 @@ export function MemberDetailDrawer({
                     <UserCheck size={14} aria-hidden="true" />
                     <span>{t.markAsMe}</span>
                   </button>
-                </div>
-              ) : null}
+                )}
+              </div>
             </div>
           </div>
 
