@@ -12,6 +12,10 @@ import {
 } from "@phosphor-icons/react";
 import { getMemberFullName } from "@/lib/graph-utils";
 import { getDictionary, isRtlLocale, type Locale } from "@/lib/i18n";
+import {
+  getLocalizedFullName,
+  memberMatchesSearch,
+} from "@/lib/name-i18n";
 import type {
   FamilyGraphState,
   KinshipResult,
@@ -59,38 +63,35 @@ export function RelationDock({
 
   // Build parent-name disambiguator map for every member (essential for large families!)
   const parentNameMap = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, { raw: string; localized: string }>();
     for (const e of graph.edges) {
       if (e.type === "parent-child" && !map.has(e.to)) {
         const parent = memberMap.get(e.from);
-        if (parent) map.set(e.to, getMemberFullName(parent));
+        if (parent) {
+          map.set(e.to, {
+            raw: getMemberFullName(parent),
+            localized: getLocalizedFullName(parent, locale),
+          });
+        }
       }
     }
     return map;
-  }, [graph.edges, memberMap]);
+  }, [graph.edges, memberMap, locale]);
 
   const personA = personAId ? memberMap.get(personAId) ?? null : null;
   const personB = personBId ? memberMap.get(personBId) ?? null : null;
 
   const searchResults = useMemo(() => {
     if (!searchOpenFor) return [];
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     return graph.members
       .filter((m) => {
         if (!q) return true;
-        const full = getMemberFullName(m).toLowerCase();
-        const pName = (parentNameMap.get(m.id) ?? "").toLowerCase();
-        const city = (m.city ?? "").toLowerCase();
-        const job = (m.job ?? "").toLowerCase();
-        return (
-          full.includes(q) ||
-          pName.includes(q) ||
-          city.includes(q) ||
-          job.includes(q)
-        );
+        const pInfo = parentNameMap.get(m.id);
+        return memberMatchesSearch(m, q, locale, pInfo?.raw, pInfo?.localized);
       })
       .slice(0, 8);
-  }, [graph.members, parentNameMap, query, searchOpenFor]);
+  }, [graph.members, parentNameMap, query, searchOpenFor, locale]);
 
   const handleOpenSearch = (slot: "a" | "b") => {
     onActivateSlot(slot);
@@ -149,7 +150,7 @@ export function RelationDock({
               className="flex min-w-0 flex-1 items-center gap-2.5 text-start focus-visible:outline-none"
             >
               {personA ? (
-                <MemberAvatar member={personA} size="sm" />
+                <MemberAvatar member={personA} locale={locale} size="sm" />
               ) : (
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#9ca3af] text-xs font-semibold text-[#6b7280] dark:border-[#3d564c] dark:text-[#94a3b8]">
                   1
@@ -160,7 +161,7 @@ export function RelationDock({
                   {t.slotALabel}
                 </div>
                 <div className="truncate text-sm font-semibold text-[#111827] dark:text-[#f3f4f6]">
-                  {personA ? getMemberFullName(personA) : t.pickFirstPrompt}
+                  {personA ? getLocalizedFullName(personA, locale) : t.pickFirstPrompt}
                 </div>
               </div>
             </button>
@@ -193,7 +194,7 @@ export function RelationDock({
               </div>
               <div className="max-h-56 overflow-y-auto overscroll-contain">
                 {searchResults.map((m) => {
-                  const pName = parentNameMap.get(m.id);
+                  const pName = parentNameMap.get(m.id)?.localized;
                   return (
                     <button
                       key={m.id}
@@ -202,7 +203,7 @@ export function RelationDock({
                       className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-[#f5f6f7] dark:hover:bg-[#1b2622]"
                     >
                       <span className="truncate font-medium text-[#111827] dark:text-[#f3f4f6]">
-                        {getMemberFullName(m)}
+                        {getLocalizedFullName(m, locale)}
                       </span>
                       {pName ? (
                         <span className="shrink-0 text-xs text-[#6b7280] dark:text-[#94a3b8]">
@@ -242,7 +243,7 @@ export function RelationDock({
               className="flex min-w-0 flex-1 items-center gap-2.5 text-start focus-visible:outline-none"
             >
               {personB ? (
-                <MemberAvatar member={personB} size="sm" />
+                <MemberAvatar member={personB} locale={locale} size="sm" />
               ) : (
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-[#9ca3af] text-xs font-semibold text-[#6b7280] dark:border-[#3d564c] dark:text-[#94a3b8]">
                   2
@@ -253,7 +254,7 @@ export function RelationDock({
                   {t.slotBLabel}
                 </div>
                 <div className="truncate text-sm font-semibold text-[#111827] dark:text-[#f3f4f6]">
-                  {personB ? getMemberFullName(personB) : t.pickSecondPrompt}
+                  {personB ? getLocalizedFullName(personB, locale) : t.pickSecondPrompt}
                 </div>
               </div>
             </button>
@@ -286,7 +287,7 @@ export function RelationDock({
               </div>
               <div className="max-h-56 overflow-y-auto overscroll-contain">
                 {searchResults.map((m) => {
-                  const pName = parentNameMap.get(m.id);
+                  const pName = parentNameMap.get(m.id)?.localized;
                   return (
                     <button
                       key={m.id}
@@ -295,7 +296,7 @@ export function RelationDock({
                       className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start text-sm hover:bg-[#f5f6f7] dark:hover:bg-[#1b2622]"
                     >
                       <span className="truncate font-medium text-[#111827] dark:text-[#f3f4f6]">
-                        {getMemberFullName(m)}
+                        {getLocalizedFullName(m, locale)}
                       </span>
                       {pName ? (
                         <span className="shrink-0 text-xs text-[#6b7280] dark:text-[#94a3b8]">
@@ -368,7 +369,7 @@ export function RelationDock({
                       onClick={() => onFocusMember(m.id)}
                       className="rounded-full border border-[#d1d5db] bg-white px-2.5 py-0.5 text-xs font-medium text-[#111827] hover:border-[#14533c] hover:text-[#14533c] dark:border-[#2c3c36] dark:bg-[#141b18] dark:text-[#f3f4f6] dark:hover:border-[#34d399] dark:hover:text-[#6ee7b7]"
                     >
-                      {getMemberFullName(m)}
+                      {getLocalizedFullName(m, locale)}
                     </button>
                   </li>
                 );

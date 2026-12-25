@@ -1,4 +1,5 @@
 import type { Locale } from "./i18n";
+import { getLocalizedFirstName, getLocalizedFullName } from "./name-i18n";
 import type {
   FamilyGraphState,
   Gender,
@@ -508,6 +509,7 @@ export function findKinship(
   }
 
   if (fromId === toId) {
+    const fromFull = getLocalizedFullName(fromMember, locale);
     return {
       found: true,
       fromId,
@@ -520,11 +522,11 @@ export function findKinship(
             : "Same Person",
       explanation:
         locale === "ar"
-          ? `${fromMember.firstName} ${fromMember.lastName} هو نفس الشخص.`
+          ? `${fromFull} هو نفس الشخص.`
           : locale === "fr"
-            ? `${fromMember.firstName} ${fromMember.lastName} est la même personne.`
-            : `${fromMember.firstName} ${fromMember.lastName} is the same person.`,
-      shortChain: fromMember.firstName,
+            ? `${fromFull} est la même personne.`
+            : `${fromFull} is the same person.`,
+      shortChain: getLocalizedFirstName(fromMember, locale),
       degreeLabel: formatDegreeLabel(0, locale),
       isBloodRelation: true,
       crossesDimensions: false,
@@ -570,6 +572,8 @@ export function findKinship(
   }
 
   if (!foundPath) {
+    const fromFirst = getLocalizedFirstName(fromMember, locale);
+    const toFirst = getLocalizedFirstName(toMember, locale);
     return {
       found: false,
       fromId,
@@ -582,10 +586,10 @@ export function findKinship(
             : "No Recorded Connection",
       explanation:
         locale === "ar"
-          ? `لا يوجد مسار يربط ${fromMember.firstName} و${toMember.firstName} حالياً. أضف علاقة أبوة أو زواج للربط بينهما.`
+          ? `لا يوجد مسار يربط ${fromFirst} و${toFirst} حالياً. أضف علاقة أبوة أو زواج للربط بينهما.`
           : locale === "fr"
-            ? `Aucun lien ne relie actuellement ${fromMember.firstName} et ${toMember.firstName}. Ajoutez un lien parent, enfant ou conjoint.`
-            : `No lineage path currently connects ${fromMember.firstName} and ${toMember.firstName}. Add a parent, child, or spouse link to bridge them.`,
+            ? `Aucun lien ne relie actuellement ${fromFirst} et ${toFirst}. Ajoutez un lien parent, enfant ou conjoint.`
+            : `No lineage path currently connects ${fromFirst} and ${toFirst}. Add a parent, child, or spouse link to bridge them.`,
       shortChain: "",
       degreeLabel:
         locale === "ar"
@@ -621,17 +625,19 @@ export function findKinship(
   let explanation = "";
 
   const formatExplanation = (t: string, alt?: string) => {
+    const toFull = getLocalizedFullName(toMember, locale);
+    const fromFirst = getLocalizedFirstName(fromMember, locale);
     if (locale === "ar") {
-      return `${toMember.firstName} ${toMember.lastName} هو/هي ${t} بالنسبة لـ ${fromMember.firstName}.`;
+      return `${toFull} هو/هي ${t} بالنسبة لـ ${fromFirst}.`;
     }
     if (locale === "fr") {
       return alt
-        ? `${toMember.firstName} ${toMember.lastName} est ${t.toLowerCase()} de ${fromMember.firstName} (${alt.toLowerCase()}).`
-        : `${toMember.firstName} ${toMember.lastName} est ${t.toLowerCase()} de ${fromMember.firstName}.`;
+        ? `${toFull} est ${t.toLowerCase()} de ${fromFirst} (${alt.toLowerCase()}).`
+        : `${toFull} est ${t.toLowerCase()} de ${fromFirst}.`;
     }
     return alt
-      ? `${toMember.firstName} ${toMember.lastName} is ${fromMember.firstName}'s ${t.toLowerCase()} (${alt.toLowerCase()}).`
-      : `${toMember.firstName} ${toMember.lastName} is ${fromMember.firstName}'s ${t.toLowerCase()}.`;
+      ? `${toFull} is ${fromFirst}'s ${t.toLowerCase()} (${alt.toLowerCase()}).`
+      : `${toFull} is ${fromFirst}'s ${t.toLowerCase()}.`;
   };
 
   if (isBloodRelation) {
@@ -751,7 +757,10 @@ export function findKinship(
 
   const arrow = locale === "ar" ? " ← " : " → ";
   const shortChain = pathMemberIds
-    .map((id) => memberMap.get(id)?.firstName ?? "")
+    .map((id) => {
+      const m = memberMap.get(id);
+      return m ? getLocalizedFirstName(m, locale) : "";
+    })
     .filter(Boolean)
     .join(arrow);
 

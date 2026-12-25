@@ -1,11 +1,13 @@
 "use client";
 
 import { ViewTransition } from "react";
-import { getMemberFullName, getMemberInitials } from "@/lib/graph-utils";
+import type { Locale } from "@/lib/i18n";
+import { getLocalizedFullName, getLocalizedInitials } from "@/lib/name-i18n";
 import type { Member } from "@/lib/types";
 
 interface MemberAvatarProps {
   member: Pick<Member, "id" | "firstName" | "lastName" | "photoUrl" | "gender">;
+  locale?: Locale;
   size?: "sm" | "md" | "lg" | "xl";
   sharedTransitionName?: string;
   priority?: boolean;
@@ -20,13 +22,14 @@ const SIZE_MAP = {
 
 export function MemberAvatar({
   member,
+  locale = "en",
   size = "md",
   sharedTransitionName,
   priority = false,
 }: MemberAvatarProps) {
   const { px, cls } = SIZE_MAP[size];
-  const fullName = getMemberFullName(member);
-  const initials = getMemberInitials(member);
+  const fullName = getLocalizedFullName(member, locale);
+  const initials = getLocalizedInitials(member, locale);
 
   const inner = member.photoUrl ? (
     <img

@@ -17,7 +17,6 @@ import {
   MapPin,
   Phone,
   Plus,
-  UserCircle,
   UsersThree,
   X,
 } from "@phosphor-icons/react";
@@ -27,7 +26,6 @@ import {
   getDirectRelatives,
   getMemberAgeLabel,
   getMemberFullName,
-  getMemberLocation,
 } from "@/lib/graph-utils";
 import {
   getDictionary,
@@ -35,6 +33,13 @@ import {
   isRtlLocale,
   type Locale,
 } from "@/lib/i18n";
+import {
+  getLocalizedFirstName,
+  getLocalizedFullName,
+  getLocalizedLocation,
+  getLocalizedPlace,
+  memberMatchesSearch,
+} from "@/lib/name-i18n";
 import type {
   FamilyDimension,
   FamilyGraphState,
@@ -119,15 +124,20 @@ export function FocusFamilyView({
 
   // Build parent-name helper for quick search disambiguation
   const parentNameMap = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, { raw: string; localized: string }>();
     for (const e of graph.edges) {
       if (e.type === "parent-child" && !map.has(e.to)) {
         const p = memberMap.get(e.from);
-        if (p) map.set(e.to, getMemberFullName(p));
+        if (p) {
+          map.set(e.to, {
+            raw: getMemberFullName(p),
+            localized: getLocalizedFullName(p, locale),
+          });
+        }
       }
     }
     return map;
-  }, [graph.edges, memberMap]);
+  }, [graph.edges, memberMap, locale]);
 
   // Direct children count for every member (to display child badges on siblings & children cards)
   const childrenCountMap = useMemo(() => {
@@ -213,11 +223,6 @@ export function FocusFamilyView({
     );
     return (rootId ? memberMap.get(rootId) : null) ?? dimMembers[0] ?? null;
   }, [activeDimension, dimMemberSet, memberMap, dimMembers]);
-
-  const selfMember = useMemo(
-    () => graph.members.find((m) => m.isSelf) ?? null,
-    [graph.members]
-  );
 
   // Focal household relatives
   const focalRelatives = useMemo(() => {
@@ -350,23 +355,15 @@ export function FocusFamilyView({
   };
 
   const searchMatches = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = searchTerm.trim();
     if (!q) return [];
     return graph.members
       .filter((m) => {
-        const full = getMemberFullName(m).toLowerCase();
-        const pName = (parentNameMap.get(m.id) ?? "").toLowerCase();
-        const city = (m.city ?? "").toLowerCase();
-        const job = (m.job ?? "").toLowerCase();
-        return (
-          full.includes(q) ||
-          pName.includes(q) ||
-          city.includes(q) ||
-          job.includes(q)
-        );
+        const pInfo = parentNameMap.get(m.id);
+        return memberMatchesSearch(m, q, locale, pInfo?.raw, pInfo?.localized);
       })
       .slice(0, 8);
-  }, [graph.members, parentNameMap, searchTerm]);
+  }, [graph.members, parentNameMap, searchTerm, locale]);
 
   const formatAge = (member: Member) =>
     member.isDeceased && member.birthYear && member.deathYear
@@ -395,10 +392,11 @@ export function FocusFamilyView({
     focalRelatives.parents.length > 0 || spouseParents.length > 0;
 
   const renderParentMiniCard = (parent: Member) => {
-    const fullName = getMemberFullName(parent);
+    const fullName = getLocalizedFullName(parent, locale);
     const kinship = kinshipLabels.get(parent.id);
     const badge = getRelationBadge(parent.id);
     const isHit = hasHighlight && highlightSet.has(parent.id);
+    const parentCity = getLocalizedPlace(parent.city, locale);
 
     return (
       <div
@@ -417,7 +415,7 @@ export function FocusFamilyView({
           className="flex min-w-0 flex-1 items-center gap-2.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] rounded-xl"
         >
           <div className="relative shrink-0">
-            <MemberAvatar member={parent} size="sm" />
+            <MemberAvatar member={parent} locale={locale} size="sm" />
             {badge ? (
               <span className="absolute -top-1.5 -start-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#14533c] font-mono text-[10px] font-bold text-white ring-2 ring-white dark:bg-[#34d399] dark:text-[#0b0f0e] dark:ring-[#0b0f0e]">
                 {badge}
@@ -441,7 +439,7 @@ export function FocusFamilyView({
                   {kinship}
                 </span>
               ) : null}
-              {parent.city ? <span>{parent.city}</span> : null}
+              {parentCity ? <span>{parentCity}</span> : null}
             </div>
           </div>
           {!relationMode ? (
@@ -467,10 +465,10 @@ export function FocusFamilyView({
   };
 
   const renderSpotlightPerson = (person: Member, isPrimary: boolean) => {
-    const fullName = getMemberFullName(person);
+    const fullName = getLocalizedFullName(person, locale);
     const kinship = kinshipLabels.get(person.id);
     const age = formatAge(person);
-    const location = getMemberLocation(person);
+    const location = getLocalizedLocation(person, locale);
     const badge = getRelationBadge(person.id);
     const bridges = otherDimsByMember.get(person.id) ?? [];
     const isHit = hasHighlight && highlightSet.has(person.id);
@@ -508,7 +506,7 @@ export function FocusFamilyView({
               aria-label={fullName}
               className="shrink-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c]"
             >
-              <MemberAvatar member={person} size="lg" />
+              <MemberAvatar member={person} locale={locale} size="lg" />
             </button>
 
             <div className="min-w-0 flex-1">
@@ -687,7 +685,7 @@ export function FocusFamilyView({
                   const targetDim = graph.dimensions.find(
                     (d) => d.id === targetDimId
                   );
-                  const pName = parentNameMap.get(m.id);
+                  const pName = parentNameMap.get(m.id)?.localized;
                   const kinship = kinshipLabels.get(m.id);
                   return (
                     <button
@@ -707,12 +705,12 @@ export function FocusFamilyView({
                     >
                       <div className="min-w-0">
                         <div className="truncate font-semibold text-[#111827] dark:text-[#f3f4f6]">
-                          {getMemberFullName(m)}
+                          {getLocalizedFullName(m, locale)}
                         </div>
                         <div className="truncate text-xs text-[#6b7280] dark:text-[#94a3b8]">
                           {pName
                             ? t.childOfHint(pName)
-                            : m.job || getMemberLocation(m)}
+                            : m.job || getLocalizedLocation(m, locale)}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -734,9 +732,9 @@ export function FocusFamilyView({
             ) : null}
           </div>
 
-          {/* Quick Jump Buttons: Grandparents + Jump to Me */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {rootMember && rootMember.id !== focalMember.id ? (
+          {/* Quick Jump Button: Grandparents */}
+          {rootMember && rootMember.id !== focalMember.id ? (
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => navigateFocus(rootMember.id, "up")}
@@ -745,21 +743,8 @@ export function FocusFamilyView({
                 <HouseSimple size={14} weight="bold" aria-hidden="true" />
                 <span>{t.focusBackToRoot}</span>
               </button>
-            ) : null}
-
-            {selfMember &&
-            selfMember.id !== focalMember.id &&
-            dimMemberSet.has(selfMember.id) ? (
-              <button
-                type="button"
-                onClick={() => navigateFocus(selfMember.id, "down")}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-[#b3d9ca] bg-[#ecf6f2] px-3 py-1.5 text-xs font-semibold text-[#14533c] transition-colors hover:bg-[#14533c] hover:text-white dark:border-[#285947] dark:bg-[#132a22] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
-              >
-                <UserCircle size={14} weight="bold" aria-hidden="true" />
-                <span>{t.focusJumpToMe}</span>
-              </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
 
         {/* Lineage Breadcrumb Trail (Ancestors -> Current Focal Person) */}
@@ -802,7 +787,7 @@ export function FocusFamilyView({
                         : "bg-[#f5f6f7] text-[#374151] hover:bg-[#ecf6f2] hover:text-[#14533c] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:bg-[#132a22] dark:hover:text-[#6ee7b7]"
                     }`}
                   >
-                    {getMemberFullName(ancestor)}
+                    {getLocalizedFullName(ancestor, locale)}
                   </button>
                 </div>
               );
@@ -831,7 +816,7 @@ export function FocusFamilyView({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold tracking-wider text-[#4b5563] uppercase dark:text-[#94a3b8]">
-                      {t.focusParentsLabel(focalMember.firstName)}
+                      {t.focusParentsLabel(getLocalizedFirstName(focalMember, locale))}
                     </span>
                     {!relationMode ? (
                       <button
@@ -855,7 +840,7 @@ export function FocusFamilyView({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold tracking-wider text-[#14533c] uppercase dark:text-[#6ee7b7]">
-                      {t.focusSpouseParentsLabel(primarySpouse.firstName)}
+                      {t.focusSpouseParentsLabel(getLocalizedFirstName(primarySpouse, locale))}
                     </span>
                     {!relationMode ? (
                       <button
@@ -1006,11 +991,11 @@ export function FocusFamilyView({
                           {sibBadge}
                         </span>
                       ) : (
-                        <MemberAvatar member={sib} size="sm" />
+                        <MemberAvatar member={sib} locale={locale} size="sm" />
                       )}
                       <div>
                         <div className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#111827] dark:text-[#f3f4f6]">
-                          <span>{getMemberFullName(sib)}</span>
+                          <span>{getLocalizedFullName(sib, locale)}</span>
                           {sib.isDeceased ? (
                             <span className="rounded-full bg-[#e5e7eb] px-1.5 py-0.5 text-[9px] font-semibold text-[#4b5563] dark:bg-[#23302b] dark:text-[#cbd5e1]">
                               {t.deceasedBadge}
@@ -1084,12 +1069,17 @@ export function FocusFamilyView({
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {focalRelatives.children.map((child) => {
-                const fullName = getMemberFullName(child);
+                const fullName = getLocalizedFullName(child, locale);
+                const firstNameLoc = getLocalizedFirstName(child, locale);
                 const childSpouse = primarySpouseMap.get(child.id) ?? null;
                 const grandChildCount = childrenCountMap.get(child.id) ?? 0;
                 const kinship = kinshipLabels.get(child.id);
                 const age = formatAge(child);
-                const location = getMemberLocation(child);
+                const location = getLocalizedLocation(child, locale);
+                const primaryPlace = getLocalizedPlace(
+                  child.city || child.country,
+                  locale
+                );
                 const badge = getRelationBadge(child.id);
                 const isHit = hasHighlight && highlightSet.has(child.id);
                 const isDimmed = hasHighlight && !highlightSet.has(child.id);
@@ -1117,7 +1107,7 @@ export function FocusFamilyView({
                       onClick={() => navigateFocus(child.id, "down")}
                       className="flex w-full items-start gap-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] rounded-xl"
                     >
-                      <MemberAvatar member={child} size="md" />
+                      <MemberAvatar member={child} locale={locale} size="md" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="break-words text-sm font-semibold text-[#111827] dark:text-[#f3f4f6]">
@@ -1156,7 +1146,7 @@ export function FocusFamilyView({
                             {location ? (
                               <span className="inline-flex items-center gap-0.5">
                                 <MapPin size={11} aria-hidden="true" />
-                                <span>{child.city || child.country}</span>
+                                <span>{primaryPlace}</span>
                               </span>
                             ) : null}
                           </div>
@@ -1183,7 +1173,9 @@ export function FocusFamilyView({
                             className="shrink-0 text-[#14533c] dark:text-[#6ee7b7]"
                           />
                           <span className="truncate">
-                            {t.focusMarriedTo(getMemberFullName(childSpouse))}
+                            {t.focusMarriedTo(
+                              getLocalizedFullName(childSpouse, locale)
+                            )}
                           </span>
                         </button>
                       </div>
@@ -1234,8 +1226,8 @@ export function FocusFamilyView({
                           <button
                             type="button"
                             onClick={() => onAddRelative(child.id, "child")}
-                            aria-label={t.addRelativeTo(child.firstName)}
-                            title={t.addRelativeTo(child.firstName)}
+                            aria-label={t.addRelativeTo(firstNameLoc)}
+                            title={t.addRelativeTo(firstNameLoc)}
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e5e7eb] bg-white text-[#4b5563] transition-colors hover:border-[#14533c] hover:bg-[#14533c] hover:text-white dark:border-[#2c3c36] dark:bg-[#141b18] dark:text-[#94a3b8] dark:hover:border-[#1f7a58] dark:hover:bg-[#1f7a58] dark:hover:text-white"
                           >
                             <Plus size={14} weight="bold" aria-hidden="true" />

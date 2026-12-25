@@ -20,8 +20,6 @@ import {
 import {
   getDirectRelatives,
   getMemberAgeLabel,
-  getMemberFullName,
-  getMemberLocation,
 } from "@/lib/graph-utils";
 import {
   getDictionary,
@@ -29,6 +27,12 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { findKinship } from "@/lib/kinship";
+import {
+  getLocalizedFirstName,
+  getLocalizedFullName,
+  getLocalizedLocation,
+  translatePersonName,
+} from "@/lib/name-i18n";
 import type {
   FamilyGraphState,
   Member,
@@ -80,7 +84,10 @@ export function MemberDetailDrawer({
   useEffect(() => {
     setConfirmDelete(false);
     setShowNewDimForm(false);
-    const labelBase = member?.lastName || member?.firstName || "";
+    const labelBase = translatePersonName(
+      member?.lastName || member?.firstName || "",
+      locale
+    );
     setNewDimName(
       member
         ? locale === "ar"
@@ -126,14 +133,15 @@ export function MemberDetailDrawer({
 
   if (!member || !relatives) return null;
 
-  const fullName = getMemberFullName(member);
+  const fullName = getLocalizedFullName(member, locale);
+  const firstNameLoc = getLocalizedFirstName(member, locale);
   const ageLabel = getMemberAgeLabel(member, {
     ageUnlisted: t.notListed,
     yearsShort: t.yearsShort,
     bornPrefix: t.bornPrefix,
     deceasedShort: t.deceasedBadge,
   });
-  const location = getMemberLocation(member);
+  const location = getLocalizedLocation(member, locale);
 
   const handleCreateDimSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,6 +192,7 @@ export function MemberDetailDrawer({
           <div className="flex items-start gap-4">
             <MemberAvatar
               member={member}
+              locale={locale}
               size="xl"
               sharedTransitionName={`member-photo-${member.id}`}
               priority
@@ -330,7 +339,7 @@ export function MemberDetailDrawer({
               </h3>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[#374151] dark:text-[#cbd5e1]">
-              {t.familyDimensionsDesc(member.firstName)}
+              {t.familyDimensionsDesc(firstNameLoc)}
             </p>
 
             {otherDimensions.length > 0 ? (
@@ -362,7 +371,7 @@ export function MemberDetailDrawer({
                 className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#14533c]/30 bg-white px-3.5 py-2 text-xs font-semibold text-[#14533c] transition-colors hover:border-[#14533c] hover:bg-[#14533c] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#34d399]/35 dark:bg-[#141b18] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
               >
                 <Plus size={14} weight="bold" aria-hidden="true" />
-                <span>{t.startNewDimensionFrom(member.firstName)}</span>
+                <span>{t.startNewDimensionFrom(firstNameLoc)}</span>
               </button>
             ) : (
               <form
@@ -410,7 +419,7 @@ export function MemberDetailDrawer({
           {/* Add Relative Quick Buttons */}
           <div>
             <h3 className="text-xs font-semibold tracking-wider text-[#6b7280] uppercase dark:text-[#94a3b8]">
-              {t.addRelativeTo(member.firstName)}
+              {t.addRelativeTo(firstNameLoc)}
             </h3>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
               {(
@@ -453,19 +462,22 @@ export function MemberDetailDrawer({
                     {group.label}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {group.list.map((rel) => (
-                      <button
-                        key={rel.id}
-                        type="button"
-                        onClick={() => onSelectMember(rel.id)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e7eb] bg-[#f9fafb] py-1 pe-3 ps-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-[#14533c] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#f3f4f6] dark:hover:border-[#34d399] dark:hover:bg-[#18221e]"
-                      >
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ecf6f2] text-[10px] font-semibold text-[#14533c] dark:bg-[#132a22] dark:text-[#6ee7b7]">
-                          {rel.firstName.charAt(0)}
-                        </span>
-                        <span>{getMemberFullName(rel)}</span>
-                      </button>
-                    ))}
+                    {group.list.map((rel) => {
+                      const relFull = getLocalizedFullName(rel, locale);
+                      return (
+                        <button
+                          key={rel.id}
+                          type="button"
+                          onClick={() => onSelectMember(rel.id)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[#e5e7eb] bg-[#f9fafb] py-1 pe-3 ps-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-[#14533c] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#f3f4f6] dark:hover:border-[#34d399] dark:hover:bg-[#18221e]"
+                        >
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#ecf6f2] text-[10px] font-semibold text-[#14533c] dark:bg-[#132a22] dark:text-[#6ee7b7]">
+                            {relFull.charAt(0)}
+                          </span>
+                          <span>{relFull}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ) : null
@@ -492,7 +504,7 @@ export function MemberDetailDrawer({
               className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#d1d5db] bg-white px-4 py-2.5 text-sm font-medium text-[#111827] transition-colors hover:border-[#111827] hover:bg-[#f5f6f7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#32443d] dark:bg-[#141b18] dark:text-[#f3f4f6] dark:hover:border-[#6ee7b7] dark:hover:bg-[#1b2622]"
             >
               <GitBranch size={16} aria-hidden="true" />
-              <span>{t.compareWithSomeone(member.firstName)}</span>
+              <span>{t.compareWithSomeone(firstNameLoc)}</span>
             </button>
 
             {!confirmDelete ? (

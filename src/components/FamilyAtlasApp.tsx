@@ -11,7 +11,6 @@ import {
   ViewTransition,
 } from "react";
 import {
-  ArrowCounterClockwise,
   ArrowLeft,
   ArrowRight,
   ArrowsClockwise,
@@ -37,7 +36,6 @@ import {
   applySelfMemberFlag,
   createDimensionFromMember,
   deleteMemberFromGraph,
-  getMemberFullName,
   loadGraphFromStorage,
   loadSelfMemberId,
   saveGraphToStorage,
@@ -56,6 +54,7 @@ import {
   type Locale,
 } from "@/lib/i18n";
 import { buildKinshipLabelsMap, findKinship } from "@/lib/kinship";
+import { getLocalizedFullName } from "@/lib/name-i18n";
 import { GRAPH_SCHEMA_VERSION, SEED_FAMILY_GRAPH } from "@/lib/seed-data";
 import {
   applyThemeToDocument,
@@ -95,8 +94,8 @@ export function FamilyAtlasApp() {
   const [themePref, setThemePref] = useState<ThemePreference>("system");
   const [isDark, setIsDark] = useState(false);
 
-  // Unified Focus Navigator (default on both phone & desktop for large-family clarity) + 2D Full Map
-  const [viewMode, setViewMode] = useState<"focus" | "map">("focus");
+  // Default to the Full Map ("map") first on both desktop and phone; switch to Focus View anytime
+  const [viewMode, setViewMode] = useState<"map" | "focus">("map");
   const [focusedMemberId, setFocusedMemberId] = useState<string>(
     SEED_FAMILY_GRAPH.dimensions[0]?.rootMemberIds[0] ??
       SEED_FAMILY_GRAPH.members[0]?.id ??
@@ -542,7 +541,10 @@ export function FamilyAtlasApp() {
         const { nextState, createdMember } = addMemberToGraph(prev, payload);
         const dim = prev.dimensions.find((d) => d.id === payload.dimensionId);
         const dimName = dim ? getLocalizedDimension(dim, locale).name : "";
-        showToast(t.toastAdded(getMemberFullName(createdMember), dimName), true);
+        showToast(
+          t.toastAdded(getLocalizedFullName(createdMember, locale), dimName),
+          true
+        );
         return nextState;
       });
       void commitSharedMutation({ action: "add-member", payload });
@@ -582,7 +584,7 @@ export function FamilyAtlasApp() {
         setSelectedMemberId(null);
       });
       showToast(
-        t.toastRemoved(target ? getMemberFullName(target) : ""),
+        t.toastRemoved(target ? getLocalizedFullName(target, locale) : ""),
         true
       );
       void commitSharedMutation({ action: "delete-member", memberId });
@@ -597,7 +599,7 @@ export function FamilyAtlasApp() {
       saveSelfMemberId(memberId);
       setGraph((prev) => setMemberAsSelf(prev, memberId));
       if (target) {
-        showToast(t.toastSetSelf(getMemberFullName(target)));
+        showToast(t.toastSetSelf(getLocalizedFullName(target, locale)));
       }
     },
     [graph.members, showToast, t]
@@ -739,20 +741,6 @@ export function FamilyAtlasApp() {
     }
   };
 
-  const handleResetTemplate = () => {
-    previousGraphRef.current = graph;
-    setGraph(applySelfMemberFlag(SEED_FAMILY_GRAPH, selfMemberIdRef.current));
-    setSelectedMemberId(null);
-    setRelationMode(false);
-    setRelationPersonAId(null);
-    setRelationPersonBId(null);
-    showToast(t.toastResetFamily, true);
-    void commitSharedMutation({
-      action: "replace-graph",
-      graph: SEED_FAMILY_GRAPH,
-    });
-  };
-
   const themeLabel =
     themePref === "system"
       ? t.themeSystem
@@ -787,25 +775,12 @@ export function FamilyAtlasApp() {
 
           {/* Right Controls: Desktop shows View Switcher + Relation + Add; Phone keeps header super clean */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Desktop Focus View / Full Map Segmented Switcher */}
+            {/* Desktop Full Map / Focus View Segmented Switcher (Map first) */}
             <div
               role="group"
               aria-label="View mode"
               className="hidden items-center rounded-full border border-[#e5e7eb] bg-[#f5f6f7] p-0.5 md:inline-flex dark:border-[#23302b] dark:bg-[#141b18]"
             >
-              <button
-                type="button"
-                onClick={() => setViewMode("focus")}
-                aria-pressed={viewMode === "focus"}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                  viewMode === "focus"
-                    ? "bg-white text-[#14533c] shadow-2xs dark:bg-[#1f7a58] dark:text-white"
-                    : "text-[#4b5563] hover:text-[#111827] dark:text-[#94a3b8] dark:hover:text-white"
-                }`}
-              >
-                <CrosshairSimple size={14} weight="bold" aria-hidden="true" />
-                <span>{t.viewModeFocus}</span>
-              </button>
               <button
                 type="button"
                 onClick={() => setViewMode("map")}
@@ -818,6 +793,19 @@ export function FamilyAtlasApp() {
               >
                 <Graph size={14} weight="bold" aria-hidden="true" />
                 <span>{t.viewModeMap}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("focus")}
+                aria-pressed={viewMode === "focus"}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                  viewMode === "focus"
+                    ? "bg-white text-[#14533c] shadow-2xs dark:bg-[#1f7a58] dark:text-white"
+                    : "text-[#4b5563] hover:text-[#111827] dark:text-[#94a3b8] dark:hover:text-white"
+                }`}
+              >
+                <CrosshairSimple size={14} weight="bold" aria-hidden="true" />
+                <span>{t.viewModeFocus}</span>
               </button>
             </div>
 
@@ -930,7 +918,7 @@ export function FamilyAtlasApp() {
                   {bridgeMember ? (
                     <>
                       <span>
-                        {t.viaBridge(getMemberFullName(bridgeMember))}
+                        {t.viaBridge(getLocalizedFullName(bridgeMember, locale))}
                       </span>
                       {rtl ? (
                         <CaretLeft size={12} aria-hidden="true" />
@@ -1172,15 +1160,6 @@ export function FamilyAtlasApp() {
                 className="sr-only"
               />
             </label>
-
-            <button
-              type="button"
-              onClick={handleResetTemplate}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[#6b7280] transition-colors hover:bg-white hover:text-[#111827] dark:text-[#94a3b8] dark:hover:bg-[#141b18] dark:hover:text-white"
-            >
-              <ArrowCounterClockwise size={14} aria-hidden="true" />
-              <span>{t.resetFamily}</span>
-            </button>
           </div>
         </div>
       </footer>
@@ -1223,24 +1202,6 @@ export function FamilyAtlasApp() {
         <div className="grid h-16 grid-cols-4 items-center px-2">
           <button
             type="button"
-            onClick={() => setViewMode("focus")}
-            aria-current={viewMode === "focus" ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
-              viewMode === "focus"
-                ? "text-[#14533c] dark:text-[#6ee7b7]"
-                : "text-[#6b7280] dark:text-[#94a3b8]"
-            }`}
-          >
-            <CrosshairSimple
-              size={20}
-              weight={viewMode === "focus" ? "bold" : "regular"}
-              aria-hidden="true"
-            />
-            <span>{t.mobileNavList}</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setViewMode("map")}
             aria-current={viewMode === "map" ? "page" : undefined}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
@@ -1255,6 +1216,24 @@ export function FamilyAtlasApp() {
               aria-hidden="true"
             />
             <span>{t.mobileNavCanvas}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode("focus")}
+            aria-current={viewMode === "focus" ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition-colors ${
+              viewMode === "focus"
+                ? "text-[#14533c] dark:text-[#6ee7b7]"
+                : "text-[#6b7280] dark:text-[#94a3b8]"
+            }`}
+          >
+            <CrosshairSimple
+              size={20}
+              weight={viewMode === "focus" ? "bold" : "regular"}
+              aria-hidden="true"
+            />
+            <span>{t.mobileNavList}</span>
           </button>
 
           <button
@@ -1322,6 +1301,8 @@ export function FamilyAtlasApp() {
             ? activeDimensionMembers
             : graph.members
         }
+        allMembers={graph.members}
+        edges={graph.edges}
         onClose={() => setModalOpen(false)}
         onSubmitAdd={handleSubmitAdd}
         onSubmitEdit={handleSubmitEdit}

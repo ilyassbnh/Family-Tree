@@ -22,7 +22,6 @@ import {
   MapPin,
   Plus,
   Rows,
-  UserCircle,
   X,
 } from "@phosphor-icons/react";
 import { gsap } from "gsap";
@@ -30,7 +29,6 @@ import { useReducedMotion } from "motion/react";
 import {
   getMemberAgeLabel,
   getMemberFullName,
-  getMemberLocation,
 } from "@/lib/graph-utils";
 import {
   getDictionary,
@@ -39,6 +37,13 @@ import {
   type Dictionary,
   type Locale,
 } from "@/lib/i18n";
+import {
+  getLocalizedFirstName,
+  getLocalizedFullName,
+  getLocalizedLocation,
+  getLocalizedPlace,
+  memberMatchesSearch,
+} from "@/lib/name-i18n";
 import {
   computeDimensionTreeLayout,
   type PositionedNode,
@@ -101,7 +106,8 @@ const MemberNodeCard = memo(function MemberNodeCard({
   onToggleCollapse,
 }: MemberNodeCardProps) {
   const { member, linkedDimensions, childCount, isCollapsed } = node;
-  const fullName = getMemberFullName(member);
+  const fullName = getLocalizedFullName(member, locale);
+  const firstNameLoc = getLocalizedFirstName(member, locale);
   const ageLabel =
     member.isDeceased && member.birthYear && member.deathYear
       ? `${member.birthYear}–${member.deathYear}`
@@ -111,7 +117,8 @@ const MemberNodeCard = memo(function MemberNodeCard({
           bornPrefix: t.bornPrefix,
           deceasedShort: t.deceasedBadge,
         });
-  const location = getMemberLocation(member);
+  const location = getLocalizedLocation(member, locale);
+  const primaryPlace = getLocalizedPlace(member.city || member.country, locale);
   const primaryBridge = linkedDimensions[0];
   const bridgeLabel = primaryBridge
     ? getLocalizedDimension(primaryBridge, locale).name
@@ -149,6 +156,7 @@ const MemberNodeCard = memo(function MemberNodeCard({
       >
         <MemberAvatar
           member={member}
+          locale={locale}
           size="md"
           sharedTransitionName={
             isDrawerOpenForThis || relationMode
@@ -194,7 +202,7 @@ const MemberNodeCard = memo(function MemberNodeCard({
                 <span className="flex min-w-0 items-center gap-0.5 truncate">
                   <MapPin size={10} aria-hidden="true" className="shrink-0" />
                   <span className="truncate">
-                    {member.city || member.country}
+                    {primaryPlace}
                   </span>
                 </span>
               ) : null}
@@ -231,8 +239,8 @@ const MemberNodeCard = memo(function MemberNodeCard({
               e.stopPropagation();
               onQuickAddRelative(member.id);
             }}
-            aria-label={t.addRelativeTo(member.firstName)}
-            title={t.addRelativeTo(member.firstName)}
+            aria-label={t.addRelativeTo(firstNameLoc)}
+            title={t.addRelativeTo(firstNameLoc)}
             className="flex h-6 w-6 items-center justify-center rounded-full border border-[#d1d5db] bg-white text-[#111827] shadow-sm transition-[background-color,color,border-color,transform] duration-150 hover:border-[#14533c] hover:bg-[#14533c] hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14533c] dark:border-[#32443d] dark:bg-[#18221e] dark:text-[#f3f4f6] dark:hover:border-[#1f7a58] dark:hover:bg-[#1f7a58]"
           >
             <Plus size={12} weight="bold" aria-hidden="true" />
@@ -370,15 +378,20 @@ export function TreeCanvas({
   const parentNameMap = useMemo(() => {
     const memberMap = new Map<string, Member>();
     for (const m of graph.members) memberMap.set(m.id, m);
-    const map = new Map<string, string>();
+    const map = new Map<string, { raw: string; localized: string }>();
     for (const e of graph.edges) {
       if (e.type === "parent-child" && !map.has(e.to)) {
         const p = memberMap.get(e.from);
-        if (p) map.set(e.to, getMemberFullName(p));
+        if (p) {
+          map.set(e.to, {
+            raw: getMemberFullName(p),
+            localized: getLocalizedFullName(p, locale),
+          });
+        }
       }
     }
     return map;
-  }, [graph.members, graph.edges]);
+  }, [graph.members, graph.edges, locale]);
 
   const highlightSet = useMemo(
     () => new Set(highlightedPathIds),
@@ -407,9 +420,23 @@ export function TreeCanvas({
     });
   }, []);
 
+  // Dynamic minimum zoom so "Whole Map" can ALWAYS fit 100% of any wide tree (even on 360px phones)
+  const getMinAllowedScale = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return 0.06;
+    const vw = Math.max(viewport.clientWidth, 280);
+    const vh = Math.max(viewport.clientHeight, 280);
+    const exactFit = Math.min(
+      (vw - 32) / Math.max(layout.width, 1),
+      (vh - 48) / Math.max(layout.height, 1)
+    );
+    return Math.max(0.05, Math.min(0.2, exactFit * 0.9));
+  }, [layout.width, layout.height]);
+
   const applyTransform = useCallback(
     (x: number, y: number, scale: number, animate = false) => {
-      const clampedScale = Math.min(1.5, Math.max(0.2, scale));
+      const minScale = getMinAllowedScale();
+      const clampedScale = Math.min(1.5, Math.max(minScale, scale));
       cameraRef.current = { x, y, scale: clampedScale };
       setZoomPercent(Math.round(clampedScale * 100));
       syncCameraSnapshot(x, y, clampedScale);
@@ -430,7 +457,7 @@ export function TreeCanvas({
         gsap.set(stage, { x, y, scale: clampedScale });
       }
     },
-    [reduceMotion, syncCameraSnapshot]
+    [reduceMotion, syncCameraSnapshot, getMinAllowedScale]
   );
 
   const fitTreeToViewport = useCallback(
@@ -441,18 +468,19 @@ export function TreeCanvas({
       const vh = viewport.clientHeight;
       if (vw === 0 || vh === 0) return;
 
-      const scaleX = (vw - 56) / layout.width;
-      const scaleY = (vh - 80) / layout.height;
-      const exactFit = Math.min(0.98, Math.max(0.22, Math.min(scaleX, scaleY)));
+      const padX = vw < 640 ? 24 : 48;
+      const padY = vw < 640 ? 40 : 64;
+      const scaleX = (vw - padX) / Math.max(layout.width, 1);
+      const scaleY = (vh - padY) / Math.max(layout.height, 1);
+      const exactFit = Math.min(0.98, Math.max(0.05, Math.min(scaleX, scaleY)));
 
-      // For very wide trees (e.g. 22 grandchildren), open at a comfortable readable scale centered on the grandparents
       const minReadable = vw < 640 ? 0.56 : 0.68;
       const targetScale =
         preferReadable && exactFit < minReadable ? minReadable : exactFit;
 
       const targetX = Math.round((vw - layout.width * targetScale) / 2);
       const targetY = Math.max(
-        18,
+        16,
         Math.round((vh - layout.height * targetScale) / 2)
       );
 
@@ -569,7 +597,7 @@ export function TreeCanvas({
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const rawScale =
         pinchRef.current.startScale * (dist / pinchRef.current.startDist);
-      const nextScale = Math.min(1.5, Math.max(0.2, rawScale));
+      const nextScale = Math.min(1.5, Math.max(getMinAllowedScale(), rawScale));
       const ratio = nextScale / pinchRef.current.startScale;
       const nx =
         pinchRef.current.midX -
@@ -624,7 +652,10 @@ export function TreeCanvas({
     const mouseY = e.clientY - rect.top;
     const { x, y, scale } = cameraRef.current;
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    const nextScale = Math.min(1.5, Math.max(0.2, scale * factor));
+    const nextScale = Math.min(
+      1.5,
+      Math.max(getMinAllowedScale(), scale * factor)
+    );
     const ratio = nextScale / scale;
     const nextX = mouseX - (mouseX - x) * ratio;
     const nextY = mouseY - (mouseY - y) * ratio;
@@ -637,7 +668,10 @@ export function TreeCanvas({
     const vw = viewport.clientWidth;
     const vh = viewport.clientHeight;
     const { x, y, scale } = cameraRef.current;
-    const nextScale = Math.min(1.5, Math.max(0.2, scale + delta));
+    const nextScale = Math.min(
+      1.5,
+      Math.max(getMinAllowedScale(), scale + delta)
+    );
     const ratio = nextScale / scale;
     const nextX = vw / 2 - (vw / 2 - x) * ratio;
     const nextY = vh / 2 - (vh / 2 - y) * ratio;
@@ -672,28 +706,15 @@ export function TreeCanvas({
   };
 
   const searchMatches: Member[] = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = searchTerm.trim();
     if (!q) return [];
     return graph.members
       .filter((m) => {
-        const full = getMemberFullName(m).toLowerCase();
-        const pName = (parentNameMap.get(m.id) ?? "").toLowerCase();
-        const city = (m.city ?? "").toLowerCase();
-        const job = (m.job ?? "").toLowerCase();
-        return (
-          full.includes(q) ||
-          pName.includes(q) ||
-          city.includes(q) ||
-          job.includes(q)
-        );
+        const pInfo = parentNameMap.get(m.id);
+        return memberMatchesSearch(m, q, locale, pInfo?.raw, pInfo?.localized);
       })
       .slice(0, 7);
-  }, [graph.members, parentNameMap, searchTerm]);
-
-  const selfMember = useMemo(
-    () => graph.members.find((m) => m.isSelf),
-    [graph.members]
-  );
+  }, [graph.members, parentNameMap, searchTerm, locale]);
 
   const hasPathHighlight = highlightedPathIds.length > 0;
   // High-contrast accessible strokes in both dark and light modes so relations stay crisp
@@ -784,7 +805,7 @@ export function TreeCanvas({
                 const targetDim = graph.dimensions.find(
                   (d) => d.id === targetDimId
                 );
-                const pName = parentNameMap.get(m.id);
+                const pName = parentNameMap.get(m.id)?.localized;
                 return (
                   <button
                     key={m.id}
@@ -806,10 +827,12 @@ export function TreeCanvas({
                   >
                     <div className="min-w-0">
                       <div className="truncate font-medium text-[#111827] dark:text-[#f3f4f6]">
-                        {getMemberFullName(m)}
+                        {getLocalizedFullName(m, locale)}
                       </div>
                       <div className="truncate text-xs text-[#6b7280] dark:text-[#94a3b8]">
-                        {pName ? t.childOfHint(pName) : m.job || getMemberLocation(m)}
+                        {pName
+                          ? t.childOfHint(pName)
+                          : m.job || getLocalizedLocation(m, locale)}
                       </div>
                     </div>
                     {!inCurrentDim && targetDim ? (
@@ -834,20 +857,6 @@ export function TreeCanvas({
             >
               <Rows size={14} aria-hidden="true" />
               <span>{anyCollapsed ? t.expandAll : t.collapseBranches}</span>
-            </button>
-          ) : null}
-
-          {selfMember && selfMember.dimensionIds.includes(activeDimensionId) ? (
-            <button
-              type="button"
-              onClick={() => {
-                setCollapsedIds(new Set());
-                setTimeout(() => focusNode(selfMember.id), 40);
-              }}
-              className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] transition-colors hover:border-[#14533c] hover:text-[#14533c] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:border-[#34d399] dark:hover:text-[#6ee7b7]"
-            >
-              <UserCircle size={14} aria-hidden="true" />
-              <span>{t.centerOnYou}</span>
             </button>
           ) : null}
 
@@ -878,9 +887,16 @@ export function TreeCanvas({
 
           <button
             type="button"
-            onClick={() => fitTreeToViewport(true, false)}
+            onClick={() => {
+              if (collapsedIds.size > 0) {
+                setCollapsedIds(new Set());
+                setTimeout(() => fitTreeToViewport(true, false), 60);
+              } else {
+                fitTreeToViewport(true, false);
+              }
+            }}
             aria-label={t.fitViewAria}
-            className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:border-[#111827] hover:text-[#111827] dark:border-[#2c3c36] dark:bg-[#101513] dark:text-[#cbd5e1] dark:hover:border-[#6ee7b7] dark:hover:text-white"
+            className="inline-flex items-center gap-1 rounded-full border border-[#b3d9ca] bg-[#ecf6f2] px-2.5 py-1.5 text-xs font-semibold text-[#14533c] transition-colors hover:bg-[#14533c] hover:text-white dark:border-[#285947] dark:bg-[#132a22] dark:text-[#6ee7b7] dark:hover:bg-[#1f7a58] dark:hover:text-white"
           >
             <Crosshair size={14} aria-hidden="true" />
             <span>{t.fitView}</span>

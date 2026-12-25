@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { UploadSimple, X } from "@phosphor-icons/react";
 import {
   formatPersonName,
-  getMemberFullName,
+  resolveInheritedFamilyName,
   type NewMemberPayload,
 } from "@/lib/graph-utils";
 import { getDictionary, type Locale } from "@/lib/i18n";
+import { getLocalizedFullName } from "@/lib/name-i18n";
 import type {
   Gender,
   Member,
+  RelationshipEdge,
   RelativeAttachmentRole,
 } from "@/lib/types";
 
@@ -25,6 +27,8 @@ interface MemberFormModalProps {
   activeDimensionId: string;
   activeDimensionName: string;
   availableAnchors: Member[];
+  allMembers: Member[];
+  edges: RelationshipEdge[];
   onClose: () => void;
   onSubmitAdd: (payload: NewMemberPayload) => void;
   onSubmitEdit: (
@@ -77,6 +81,8 @@ export function MemberFormModal({
   activeDimensionId,
   activeDimensionName,
   availableAnchors,
+  allMembers,
+  edges,
   onClose,
   onSubmitAdd,
   onSubmitEdit,
@@ -126,10 +132,14 @@ export function MemberFormModal({
         availableAnchors.find((m) => m.id === defaultAnchorId) ??
         availableAnchors[0];
       const initialRole = defaultRole ?? "child";
-      const inheritLast =
-        initialRole === "child" || initialRole === "sibling";
+      const resolvedAnchorId = defaultAnchorId ?? anchor?.id ?? "";
+      const inheritedLast = resolveInheritedFamilyName(
+        { members: allMembers, edges },
+        resolvedAnchorId || undefined,
+        initialRole
+      );
       setFirstName("");
-      setLastName(inheritLast ? formatPersonName(anchor?.lastName ?? "") : "");
+      setLastName(inheritedLast);
       setGender("female");
       setBirthYear("");
       setIsDeceased(false);
@@ -139,7 +149,7 @@ export function MemberFormModal({
       setCity(anchor?.city ?? "");
       setCountry(anchor?.country ?? "");
       setPhotoUrl("");
-      setAnchorMemberId(defaultAnchorId ?? (anchor?.id ?? ""));
+      setAnchorMemberId(resolvedAnchorId);
       setRelationRole(initialRole);
     }
   }, [
@@ -150,14 +160,21 @@ export function MemberFormModal({
     defaultAnchorId,
     defaultRole,
     availableAnchors,
+    allMembers,
+    edges,
   ]);
 
-  // Automatically inherit family name whenever role is child/sibling or anchor changes (unless user typed a custom last name)
+  // Automatically inherit family name (father's surname if adding child from mother!) whenever role or anchor changes
   useEffect(() => {
     if (!open || mode !== "add" || lastNameManuallyEdited) return;
     if (relationRole === "child" || relationRole === "sibling") {
-      const anchor = availableAnchors.find((m) => m.id === anchorMemberId);
-      setLastName(formatPersonName(anchor?.lastName ?? ""));
+      setLastName(
+        resolveInheritedFamilyName(
+          { members: allMembers, edges },
+          anchorMemberId || undefined,
+          relationRole
+        )
+      );
     } else if (relationRole === "spouse") {
       setLastName("");
     }
@@ -166,7 +183,8 @@ export function MemberFormModal({
     mode,
     relationRole,
     anchorMemberId,
-    availableAnchors,
+    allMembers,
+    edges,
     lastNameManuallyEdited,
   ]);
 
@@ -354,7 +372,7 @@ export function MemberFormModal({
                   <option value="">{t.standaloneOption}</option>
                   {availableAnchors.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {getMemberFullName(m)}
+                      {getLocalizedFullName(m, locale)}
                     </option>
                   ))}
                 </select>
@@ -506,7 +524,7 @@ export function MemberFormModal({
                 <option value="">{t.noParentOption}</option>
                 {parentCandidates.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {getMemberFullName(m)}
+                    {getLocalizedFullName(m, locale)}
                   </option>
                 ))}
               </select>

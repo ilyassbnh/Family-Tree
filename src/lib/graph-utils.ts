@@ -171,22 +171,64 @@ export interface NewMemberPayload {
   dimensionId: string;
 }
 
+/**
+ * Resolves the inherited family name for a child or sibling of `anchorMemberId`.
+ * Rule:
+ * - For a child added from the mother (`gender === "female"`), inherit the father's
+ *   (her spouse's) family name when a spouse with a last name is linked.
+ * - Otherwise inherit the anchor member's family name.
+ */
+export function resolveInheritedFamilyName(
+  state: Pick<FamilyGraphState, "members" | "edges">,
+  anchorMemberId: string | undefined,
+  role: RelativeAttachmentRole | undefined
+): string {
+  if (!anchorMemberId || (role !== "child" && role !== "sibling")) return "";
+  const anchor = state.members.find((m) => m.id === anchorMemberId);
+  if (!anchor) return "";
+
+  if (role === "child" && anchor.gender === "female") {
+    const spouseIds = state.edges
+      .filter(
+        (e) =>
+          e.type === "spouse" &&
+          (e.from === anchorMemberId || e.to === anchorMemberId)
+      )
+      .map((e) => (e.from === anchorMemberId ? e.to : e.from));
+
+    const spouses = spouseIds
+      .map((id) => state.members.find((m) => m.id === id))
+      .filter((m): m is Member => Boolean(m));
+
+    // Prefer male spouse (father) with a non-empty last name
+    const father =
+      spouses.find((s) => s.gender === "male" && s.lastName.trim()) ??
+      spouses.find((s) => s.lastName.trim());
+
+    if (father?.lastName.trim()) {
+      return formatPersonName(father.lastName);
+    }
+  }
+
+  return formatPersonName(anchor.lastName ?? "");
+}
+
 export function addMemberToGraph(
   state: FamilyGraphState,
   payload: NewMemberPayload
 ): { nextState: FamilyGraphState; createdMember: Member } {
   const newId = generateId("m");
-  const anchorMember = payload.anchorMemberId
-    ? state.members.find((m) => m.id === payload.anchorMemberId)
-    : undefined;
-  const shouldInheritLastName =
+  const inheritedLastName =
     (payload.relationRole === "child" || payload.relationRole === "sibling") &&
-    !payload.lastName.trim() &&
-    Boolean(anchorMember?.lastName?.trim());
+    !payload.lastName.trim()
+      ? resolveInheritedFamilyName(
+          state,
+          payload.anchorMemberId,
+          payload.relationRole
+        )
+      : "";
 
-  const resolvedLastName = shouldInheritLastName
-    ? anchorMember!.lastName
-    : payload.lastName;
+  const resolvedLastName = inheritedLastName || payload.lastName;
 
   const newMember: Member = {
     id: newId,
