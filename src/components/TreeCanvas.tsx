@@ -358,6 +358,11 @@ export function TreeCanvas({
     originX: number;
     originY: number;
   }>({ active: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+  const dragMovedRef = useRef(false);
+  const wasPinchRef = useRef(false);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(
+    null
+  );
 
   // Reset collapsed state when switching dimensions
   useEffect(() => {
@@ -583,6 +588,8 @@ export function TreeCanvas({
       const midX = (pts[0].x + pts[1].x) / 2 - (rect?.left ?? 0);
       const midY = (pts[0].y + pts[1].y) / 2 - (rect?.top ?? 0);
       dragRef.current.active = false;
+      wasPinchRef.current = true;
+      lastTapRef.current = null;
       pinchRef.current = {
         active: true,
         startDist: Math.max(dist, 1),
@@ -595,6 +602,8 @@ export function TreeCanvas({
       return;
     }
 
+    wasPinchRef.current = false;
+    dragMovedRef.current = false;
     dragRef.current = {
       active: true,
       startX: e.clientX,
@@ -633,6 +642,9 @@ export function TreeCanvas({
     if (!dragRef.current.active) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
+    if (Math.hypot(dx, dy) > 10) {
+      dragMovedRef.current = true;
+    }
     const nx = dragRef.current.originX + dx;
     const ny = dragRef.current.originY + dy;
     cameraRef.current.x = nx;
@@ -643,6 +655,13 @@ export function TreeCanvas({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const wasTapCandidate =
+      e.type === "pointerup" &&
+      e.button === 0 &&
+      !wasPinchRef.current &&
+      !dragMovedRef.current &&
+      dragRef.current.active;
+
     activePointersRef.current.delete(e.pointerId);
     if (activePointersRef.current.size < 2) {
       pinchRef.current.active = false;
@@ -660,6 +679,33 @@ export function TreeCanvas({
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       // ignore
+    }
+
+    // Double-tap / double-click zoom toggle: zooms in to 90% and zooms out to 40%
+    if (wasTapCandidate && activePointersRef.current.size === 0) {
+      const now = Date.now();
+      const prev = lastTapRef.current;
+      if (
+        prev &&
+        now - prev.time < 340 &&
+        Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 40
+      ) {
+        lastTapRef.current = null;
+        const viewport = viewportRef.current;
+        if (viewport) {
+          const rect = viewport.getBoundingClientRect();
+          const tapX = e.clientX - rect.left;
+          const tapY = e.clientY - rect.top;
+          const { x, y, scale } = cameraRef.current;
+          const nextScale = scale < 0.88 ? 0.9 : 0.4;
+          const ratio = nextScale / scale;
+          const nextX = tapX - (tapX - x) * ratio;
+          const nextY = tapY - (tapY - y) * ratio;
+          applyTransform(Math.round(nextX), Math.round(nextY), nextScale, true);
+        }
+      } else {
+        lastTapRef.current = { time: now, x: e.clientX, y: e.clientY };
+      }
     }
   };
 
