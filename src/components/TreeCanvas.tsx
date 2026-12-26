@@ -128,12 +128,12 @@ const MemberNodeCard = memo(function MemberNodeCard({
   const rtl = isRtlLocale(locale);
 
   const borderClasses = isHighlighted
-    ? "border-[#14533c] ring-2 ring-[#14533c]/30 bg-white shadow-[0_10px_24px_rgba(20,83,60,0.16)] dark:border-[#34d399] dark:ring-[#34d399]/35 dark:bg-[#141f1a]"
+    ? "border-[#14533c] ring-2 ring-[#14533c]/35 bg-white shadow-[0_12px_28px_rgba(20,83,60,0.18)] dark:border-[#34d399] dark:ring-[#34d399]/40 dark:bg-[#14231d] dark:shadow-[0_12px_28px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(110,231,183,0.18)]"
     : isSelected
-      ? "border-[#14533c] ring-2 ring-[#14533c]/20 bg-white shadow-sm dark:border-[#34d399] dark:ring-[#34d399]/25 dark:bg-[#141d19]"
+      ? "border-[#14533c] ring-2 ring-[#14533c]/25 bg-white shadow-[0_6px_18px_rgba(20,83,60,0.12)] dark:border-[#34d399] dark:ring-[#34d399]/30 dark:bg-[#14201b] dark:shadow-[0_6px_18px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(110,231,183,0.12)]"
       : member.isDeceased
-        ? "border-[#d1d5db] border-dashed bg-[#fafafa] hover:border-[#9ca3af] dark:border-[#33413c] dark:bg-[#111715] dark:hover:border-[#4b635a]"
-        : "border-[#e5e7eb] bg-white hover:border-[#9ca3af] shadow-[0_2px_8px_rgba(17,24,39,0.04)] dark:border-[#24322d] dark:bg-[#141b18] dark:hover:border-[#3d564c]";
+        ? "border-[#cbd5e1] border-dashed bg-[#fafafa] hover:border-[#64748b] dark:border-[#3c524a] dark:bg-[#121917] dark:hover:border-[#557469] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+        : "border-[#d8dee6] bg-white hover:border-[#64748b] shadow-[0_2px_10px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-[#2c3f38] dark:bg-[#151e1b] dark:hover:border-[#4b6d60] dark:shadow-[0_4px_14px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.06)]";
 
   const canToggleBranch = node.generationIndex >= 1 && childCount > 0;
 
@@ -167,12 +167,12 @@ const MemberNodeCard = memo(function MemberNodeCard({
           }
         />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <span className="truncate text-[13px] font-semibold text-[#111827] dark:text-[#f3f4f6]">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[14px] leading-snug font-semibold tracking-[-0.01em] text-[#090d12] dark:text-[#ffffff]">
               {fullName}
             </span>
             {member.isSelf ? (
-              <span className="shrink-0 rounded-full bg-[#14533c] px-1.5 py-0.5 text-[9px] font-semibold text-white dark:bg-[#1f7a58]">
+              <span className="shrink-0 rounded-full bg-[#14533c] px-1.5 py-0.5 text-[10px] font-semibold text-white dark:bg-[#1f7a58]">
                 {t.youBadge}
               </span>
             ) : null}
@@ -180,29 +180,29 @@ const MemberNodeCard = memo(function MemberNodeCard({
 
           <div className="mt-0.5 flex items-center gap-1.5">
             {member.isDeceased ? (
-              <span className="shrink-0 rounded-full bg-[#e5e7eb] px-1.5 py-0.5 text-[9px] font-semibold text-[#4b5563] dark:bg-[#23302b] dark:text-[#cbd5e1]">
+              <span className="shrink-0 rounded-full bg-[#e5e7eb] px-1.5 py-0.5 text-[10px] font-semibold text-[#374151] dark:bg-[#24342e] dark:text-[#e2e8f0]">
                 {t.deceasedBadge}
               </span>
             ) : null}
             {kinshipLabel ? (
-              <span className="truncate text-[11px] font-semibold text-[#14533c] dark:text-[#6ee7b7]">
+              <span className="truncate text-[12px] font-semibold text-[#14533c] dark:text-[#6ee7b7]">
                 {kinshipLabel}
               </span>
             ) : (
-              <p className="truncate text-[11px] text-[#4b5563] dark:text-[#94a3b8]">
+              <p className="truncate text-[12px] text-[#4b5563] dark:text-[#cbd5e1]">
                 {member.job || (member.isDeceased ? "" : t.memberFallback)}
               </p>
             )}
           </div>
 
           {(ageLabel && ageLabel !== t.deceasedBadge) || location ? (
-            <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#6b7280] dark:text-[#94a3b8]">
+            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4b5563] dark:text-[#cbd5e1]">
               {ageLabel && ageLabel !== t.deceasedBadge ? (
-                <span className="tabular-nums font-mono">{ageLabel}</span>
+                <span className="tabular-nums font-mono font-medium">{ageLabel}</span>
               ) : null}
               {location ? (
                 <span className="flex min-w-0 items-center gap-0.5 truncate">
-                  <MapPin size={10} aria-hidden="true" className="shrink-0" />
+                  <MapPin size={11} aria-hidden="true" className="shrink-0" />
                   <span className="truncate">
                     {primaryPlace}
                   </span>
@@ -443,25 +443,35 @@ export function TreeCanvas({
   const applyTransform = useCallback(
     (x: number, y: number, scale: number, animate = false) => {
       const minScale = getMinAllowedScale();
-      const clampedScale = Math.min(1.5, Math.max(minScale, scale));
-      cameraRef.current = { x, y, scale: clampedScale };
+      const clampedScale = Math.min(2, Math.max(minScale, scale));
+      const rx = Math.round(x);
+      const ry = Math.round(y);
+      cameraRef.current = { x: rx, y: ry, scale: clampedScale };
       setZoomPercent(Math.round(clampedScale * 100));
-      syncCameraSnapshot(x, y, clampedScale);
+      syncCameraSnapshot(rx, ry, clampedScale);
 
       const stage = stageRef.current;
       if (!stage) return;
 
+      // force3D: false keeps 2D vector rasterization sharp on 4K HiDPI displays & at all zoom levels
+      // (avoids Chromium's oversized GPU layer downsampling blur on wide 6,000px+ trees!)
       if (animate && !reduceMotion) {
         gsap.to(stage, {
-          x,
-          y,
+          x: rx,
+          y: ry,
           scale: clampedScale,
-          duration: 0.4,
+          force3D: false,
+          duration: 0.36,
           ease: "power3.out",
           overwrite: "auto",
         });
       } else {
-        gsap.set(stage, { x, y, scale: clampedScale });
+        gsap.set(stage, {
+          x: rx,
+          y: ry,
+          scale: clampedScale,
+          force3D: false,
+        });
       }
     },
     [reduceMotion, syncCameraSnapshot, getMinAllowedScale]
@@ -481,7 +491,7 @@ export function TreeCanvas({
       const scaleY = (vh - padY) / Math.max(layout.height, 1);
       const exactFit = Math.min(0.98, Math.max(0.05, Math.min(scaleX, scaleY)));
 
-      const minReadable = vw < 640 ? 0.56 : 0.68;
+      const minReadable = vw >= 1800 ? 0.92 : vw < 640 ? 0.56 : 0.72;
       const targetScale =
         preferReadable && exactFit < minReadable ? minReadable : exactFit;
 
@@ -627,7 +637,7 @@ export function TreeCanvas({
       const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
       const rawScale =
         pinchRef.current.startScale * (dist / pinchRef.current.startDist);
-      const nextScale = Math.min(1.5, Math.max(getMinAllowedScale(), rawScale));
+      const nextScale = Math.min(2, Math.max(getMinAllowedScale(), rawScale));
       const ratio = nextScale / pinchRef.current.startScale;
       const nx =
         pinchRef.current.midX -
@@ -645,12 +655,12 @@ export function TreeCanvas({
     if (Math.hypot(dx, dy) > 10) {
       dragMovedRef.current = true;
     }
-    const nx = dragRef.current.originX + dx;
-    const ny = dragRef.current.originY + dy;
+    const nx = Math.round(dragRef.current.originX + dx);
+    const ny = Math.round(dragRef.current.originY + dy);
     cameraRef.current.x = nx;
     cameraRef.current.y = ny;
     if (stageRef.current) {
-      gsap.set(stageRef.current, { x: nx, y: ny });
+      gsap.set(stageRef.current, { x: nx, y: ny, force3D: false });
     }
   };
 
@@ -720,7 +730,7 @@ export function TreeCanvas({
     const { x, y, scale } = cameraRef.current;
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
     const nextScale = Math.min(
-      1.5,
+      2,
       Math.max(getMinAllowedScale(), scale * factor)
     );
     const ratio = nextScale / scale;
@@ -736,7 +746,7 @@ export function TreeCanvas({
     const vh = viewport.clientHeight;
     const { x, y, scale } = cameraRef.current;
     const nextScale = Math.min(
-      1.5,
+      2,
       Math.max(getMinAllowedScale(), scale + delta)
     );
     const ratio = nextScale / scale;
@@ -1027,7 +1037,7 @@ export function TreeCanvas({
               height: `${layout.height}px`,
               transformOrigin: "0 0",
             }}
-            className="relative will-change-transform"
+            className="kin-tree-stage relative"
           >
             {/* Generation Rail Markers */}
             {layout.generations.map((band) => (
@@ -1047,6 +1057,7 @@ export function TreeCanvas({
               ref={svgRef}
               width={layout.width}
               height={layout.height}
+              shapeRendering="geometricPrecision"
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 overflow-visible"
             >

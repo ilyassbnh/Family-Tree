@@ -765,7 +765,7 @@ export function FamilyAtlasApp() {
         style={{ viewTransitionName: "persistent-nav" }}
         className="kin-header sticky top-0 z-40 h-14 border-b border-[#e5e7eb] bg-white/95 backdrop-blur-md sm:h-15 dark:border-[#23302b] dark:bg-[#0b0f0e]/95"
       >
-        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-2 ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:gap-3 sm:px-6">
+        <div className="mx-auto flex h-full max-w-[2200px] items-center justify-between gap-2 ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] sm:gap-3 sm:px-6">
           {/* Brand Mark + Compact Live Sync Pill */}
           <div className="flex shrink-0 items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#14533c] text-white sm:h-8 sm:w-8 sm:rounded-xl dark:bg-[#1f7a58]">
@@ -921,7 +921,7 @@ export function FamilyAtlasApp() {
       {/* Main Family Tree Workspace */}
       <main
         id="atlas-workspace"
-        className="kin-main mx-auto w-full max-w-[1440px] flex-1 space-y-2.5 ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] py-2.5 sm:space-y-3 sm:px-6 sm:py-3.5"
+        className="kin-main mx-auto w-full max-w-[2200px] flex-1 space-y-2.5 ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] py-2.5 sm:space-y-3 sm:px-6 sm:py-3.5"
       >
         {/* Compact Dimension Switcher Bar (ONLY shown when multiple family dimensions exist) */}
         {graph.dimensions.length > 1 ? (
@@ -1099,7 +1099,7 @@ export function FamilyAtlasApp() {
 
       {/* Compact Family Backup Footer (extra bottom clearance on mobile for thumb nav bar) */}
       <footer className="mt-4 border-t border-[#e5e7eb] bg-[#f5f6f7] pt-4 pb-24 md:py-4 dark:border-[#23302b] dark:bg-[#101513]">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mx-auto flex max-w-[2200px] flex-col gap-3 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-[#111827] dark:text-[#f3f4f6]">
               {t.archiveTitle}

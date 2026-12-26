@@ -46,7 +46,7 @@ function resizeImageFileToDataUrl(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("Invalid image file."));
       img.onload = () => {
-        const size = 256;
+        const size = 512;
         const canvas = document.createElement("canvas");
         canvas.width = size;
         canvas.height = size;
@@ -55,11 +55,13 @@ function resizeImageFileToDataUrl(file: File): Promise<string> {
           resolve(String(reader.result));
           return;
         }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         const minSide = Math.min(img.width, img.height);
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        resolve(canvas.toDataURL("image/jpeg", 0.84));
+        resolve(canvas.toDataURL("image/jpeg", 0.92));
       };
       img.src = String(reader.result);
     };

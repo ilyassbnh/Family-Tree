@@ -4,13 +4,13 @@ import type {
   Member,
 } from "./types";
 
-export const NODE_WIDTH = 212;
-export const NODE_HEIGHT = 104;
+export const NODE_WIDTH = 228;
+export const NODE_HEIGHT = 112;
 export const SPOUSE_GAP = 28;
-export const SIBLING_GAP = 26;
-export const LEVEL_GAP = 96;
-export const CANVAS_PAD_X = 76;
-export const CANVAS_PAD_Y = 52;
+export const SIBLING_GAP = 28;
+export const LEVEL_GAP = 100;
+export const CANVAS_PAD_X = 80;
+export const CANVAS_PAD_Y = 56;
 
 export interface PositionedNode {
   member: Member;
