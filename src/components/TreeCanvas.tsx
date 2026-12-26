@@ -40,7 +40,6 @@ import {
 import {
   getLocalizedFirstName,
   getLocalizedFullName,
-  getLocalizedLocation,
   getLocalizedPlace,
   memberMatchesSearch,
 } from "@/lib/name-i18n";
@@ -119,8 +118,7 @@ const MemberNodeCard = memo(function MemberNodeCard({
           bornPrefix: t.bornPrefix,
           deceasedShort: t.deceasedBadge,
         });
-  const location = getLocalizedLocation(member, locale);
-  const primaryPlace = getLocalizedPlace(member.city || member.country, locale);
+  const primaryPlace = getLocalizedPlace(member.city, locale);
   const primaryBridge = linkedDimensions[0];
   const bridgeLabel = primaryBridge
     ? getLocalizedDimension(primaryBridge, locale).name
@@ -188,19 +186,19 @@ const MemberNodeCard = memo(function MemberNodeCard({
               <span className="truncate text-[12px] font-semibold text-[#14533c] dark:text-[#6ee7b7]">
                 {kinshipLabel}
               </span>
-            ) : (
+            ) : !member.isDeceased && !primaryPlace && !(ageLabel && ageLabel !== t.deceasedBadge) ? (
               <p className="truncate text-[12px] text-[#4b5563] dark:text-[#cbd5e1]">
-                {member.job || (member.isDeceased ? "" : t.memberFallback)}
+                {t.memberFallback}
               </p>
-            )}
+            ) : null}
           </div>
 
-          {(ageLabel && ageLabel !== t.deceasedBadge) || location ? (
+          {(ageLabel && ageLabel !== t.deceasedBadge) || primaryPlace ? (
             <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4b5563] dark:text-[#cbd5e1]">
               {ageLabel && ageLabel !== t.deceasedBadge ? (
                 <span className="tabular-nums font-mono font-medium">{ageLabel}</span>
               ) : null}
-              {location ? (
+              {primaryPlace ? (
                 <span className="flex min-w-0 items-center gap-0.5 truncate">
                   <MapPin size={11} aria-hidden="true" className="shrink-0" />
                   <span className="truncate">
@@ -909,7 +907,7 @@ export function TreeCanvas({
                       <div className="truncate text-xs text-[#6b7280] dark:text-[#94a3b8]">
                         {pName
                           ? t.childOfHint(pName)
-                          : m.job || getLocalizedLocation(m, locale)}
+                          : getLocalizedPlace(m.city, locale)}
                       </div>
                     </div>
                     {!inCurrentDim && targetDim ? (

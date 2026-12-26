@@ -3,14 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
-  Briefcase,
   CalendarBlank,
   Check,
   CrosshairSimple,
   GitBranch,
   MapPin,
   PencilSimple,
-  Phone,
   Plus,
   Sparkle,
   Trash,
@@ -30,7 +28,7 @@ import { findKinship } from "@/lib/kinship";
 import {
   getLocalizedFirstName,
   getLocalizedFullName,
-  getLocalizedLocation,
+  getLocalizedPlace,
   translatePersonName,
 } from "@/lib/name-i18n";
 import type {
@@ -141,7 +139,7 @@ export function MemberDetailDrawer({
     bornPrefix: t.bornPrefix,
     deceasedShort: t.deceasedBadge,
   });
-  const location = getLocalizedLocation(member, locale);
+  const cityLabel = getLocalizedPlace(member.city, locale);
 
   const handleCreateDimSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,7 +250,7 @@ export function MemberDetailDrawer({
             </div>
           </div>
 
-          {/* Core Info Facts Grid (No Email, No Notes) */}
+          {/* Core Info Facts Grid (Age & City only) */}
           <dl className="grid grid-cols-1 gap-3 rounded-2xl border border-[#e5e7eb] bg-[#f9fafb] p-4 sm:grid-cols-2 dark:border-[#23302b] dark:bg-[#0e1412]">
             <div className="flex items-start gap-2.5">
               <CalendarBlank
@@ -274,22 +272,6 @@ export function MemberDetailDrawer({
             </div>
 
             <div className="flex items-start gap-2.5">
-              <Briefcase
-                size={16}
-                aria-hidden="true"
-                className="mt-0.5 shrink-0 text-[#6b7280] dark:text-[#94a3b8]"
-              />
-              <div className="min-w-0">
-                <dt className="text-[11px] font-medium text-[#6b7280] dark:text-[#94a3b8]">
-                  {t.profession}
-                </dt>
-                <dd className="mt-0.5 break-words text-sm font-medium text-[#111827] dark:text-[#f3f4f6]">
-                  {member.job || t.notListed}
-                </dd>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
               <MapPin
                 size={16}
                 aria-hidden="true"
@@ -297,38 +279,10 @@ export function MemberDetailDrawer({
               />
               <div className="min-w-0">
                 <dt className="text-[11px] font-medium text-[#6b7280] dark:text-[#94a3b8]">
-                  {t.cityAndCountry}
+                  {t.cityLabel}
                 </dt>
                 <dd className="mt-0.5 break-words text-sm font-medium text-[#111827] dark:text-[#f3f4f6]">
-                  {location || t.notListed}
-                </dd>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Phone
-                size={16}
-                aria-hidden="true"
-                className="mt-0.5 shrink-0 text-[#6b7280] dark:text-[#94a3b8]"
-              />
-              <div className="min-w-0">
-                <dt className="text-[11px] font-medium text-[#6b7280] dark:text-[#94a3b8]">
-                  {t.phoneNumber}
-                </dt>
-                <dd
-                  dir="ltr"
-                  className="tabular-nums mt-0.5 truncate text-start text-sm font-medium text-[#111827] dark:text-[#f3f4f6]"
-                >
-                  {member.phone ? (
-                    <a
-                      href={`tel:${member.phone.replace(/\s+/g, "")}`}
-                      className="text-[#14533c] underline-offset-2 hover:underline dark:text-[#6ee7b7]"
-                    >
-                      {member.phone}
-                    </a>
-                  ) : (
-                    t.notListed
-                  )}
+                  {cityLabel || t.notListed}
                 </dd>
               </div>
             </div>

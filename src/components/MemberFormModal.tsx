@@ -96,10 +96,7 @@ export function MemberFormModal({
   const [birthYear, setBirthYear] = useState("");
   const [isDeceased, setIsDeceased] = useState(false);
   const [deathYear, setDeathYear] = useState("");
-  const [phone, setPhone] = useState("");
-  const [job, setJob] = useState("");
   const [city, setCity] = useState("");
-  const [country, setCountry] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
   const [anchorMemberId, setAnchorMemberId] = useState("");
   const [relationRole, setRelationRole] =
@@ -123,10 +120,7 @@ export function MemberFormModal({
       setBirthYear(initialMember.birthYear ? String(initialMember.birthYear) : "");
       setIsDeceased(Boolean(initialMember.isDeceased));
       setDeathYear(initialMember.deathYear ? String(initialMember.deathYear) : "");
-      setPhone(initialMember.phone ?? "");
-      setJob(initialMember.job ?? "");
       setCity(initialMember.city ?? "");
-      setCountry(initialMember.country ?? "");
       setPhotoUrl(initialMember.photoUrl ?? "");
       setSelectedParentId(currentParentId ?? "");
     } else {
@@ -146,10 +140,7 @@ export function MemberFormModal({
       setBirthYear("");
       setIsDeceased(false);
       setDeathYear("");
-      setPhone("");
-      setJob("");
       setCity(anchor?.city ?? "");
-      setCountry(anchor?.country ?? "");
       setPhotoUrl("");
       setAnchorMemberId(resolvedAnchorId);
       setRelationRole(initialRole);
@@ -248,10 +239,7 @@ export function MemberFormModal({
           birthYear: parsedBirth,
           isDeceased,
           deathYear: parsedDeath,
-          phone: phone.trim() || undefined,
-          job: job.trim() || undefined,
           city: city.trim() || undefined,
-          country: country.trim() || undefined,
           photoUrl: photoUrl.trim() || undefined,
         },
         parentChanged ? selectedParentId || null : undefined
@@ -264,10 +252,7 @@ export function MemberFormModal({
         birthYear: parsedBirth,
         isDeceased,
         deathYear: parsedDeath,
-        phone: phone.trim() || undefined,
-        job: job.trim() || undefined,
         city: city.trim() || undefined,
-        country: country.trim() || undefined,
         photoUrl: photoUrl.trim() || undefined,
         anchorMemberId: anchorMemberId || undefined,
         relationRole: anchorMemberId ? relationRole : undefined,
@@ -533,84 +518,24 @@ export function MemberFormModal({
             </div>
           ) : null}
 
-          {/* Job, Phone, City, Country */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="form-job"
-                className="text-xs font-semibold text-[#111827] dark:text-[#f3f4f6]"
-              >
-                {t.jobLabel}
-              </label>
-              <input
-                id="form-job"
-                name="job"
-                type="text"
-                autoComplete="off"
-                value={job}
-                onChange={(e) => setJob(e.target.value)}
-                placeholder="…"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="form-phone"
-                className="text-xs font-semibold text-[#111827] dark:text-[#f3f4f6]"
-              >
-                {t.phoneLabel}
-              </label>
-              <input
-                id="form-phone"
-                name="phone"
-                type="tel"
-                dir="ltr"
-                autoComplete="off"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+212 6…"
-                className={`tabular-nums text-start ${INPUT_CLASS}`}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="form-city"
-                className="text-xs font-semibold text-[#111827] dark:text-[#f3f4f6]"
-              >
-                {t.cityLabel}
-              </label>
-              <input
-                id="form-city"
-                name="city"
-                type="text"
-                autoComplete="off"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="…"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="form-country"
-                className="text-xs font-semibold text-[#111827] dark:text-[#f3f4f6]"
-              >
-                {t.countryLabel}
-              </label>
-              <input
-                id="form-country"
-                name="country"
-                type="text"
-                autoComplete="off"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                placeholder="…"
-                className={INPUT_CLASS}
-              />
-            </div>
+          {/* City */}
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="form-city"
+              className="text-xs font-semibold text-[#111827] dark:text-[#f3f4f6]"
+            >
+              {t.cityLabel}
+            </label>
+            <input
+              id="form-city"
+              name="city"
+              type="text"
+              autoComplete="off"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="…"
+              className={INPUT_CLASS}
+            />
           </div>
 
           {/* Photo Upload or URL */}

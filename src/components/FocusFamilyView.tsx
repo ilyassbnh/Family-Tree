@@ -7,7 +7,6 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
-  Briefcase,
   CaretLeft,
   CaretRight,
   Heart,
@@ -15,7 +14,6 @@ import {
   IdentificationCard,
   MagnifyingGlass,
   MapPin,
-  Phone,
   Plus,
   UsersThree,
   X,
@@ -36,7 +34,6 @@ import {
 import {
   getLocalizedFirstName,
   getLocalizedFullName,
-  getLocalizedLocation,
   getLocalizedPlace,
   memberMatchesSearch,
 } from "@/lib/name-i18n";
@@ -468,7 +465,7 @@ export function FocusFamilyView({
     const fullName = getLocalizedFullName(person, locale);
     const kinship = kinshipLabels.get(person.id);
     const age = formatAge(person);
-    const location = getLocalizedLocation(person, locale);
+    const cityText = getLocalizedPlace(person.city, locale);
     const badge = getRelationBadge(person.id);
     const bridges = otherDimsByMember.get(person.id) ?? [];
     const isHit = hasHighlight && highlightSet.has(person.id);
@@ -543,36 +540,22 @@ export function FocusFamilyView({
                 </div>
               ) : null}
 
-              {/* Rich Facts Row */}
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4b5563] dark:text-[#94a3b8]">
-                {age && age !== t.deceasedBadge ? (
-                  <span className="tabular-nums font-mono font-medium text-[#111827] dark:text-[#e5e7eb]">
-                    {age}
-                  </span>
-                ) : null}
-                {person.job ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Briefcase size={12} aria-hidden="true" />
-                    <span>{person.job}</span>
-                  </span>
-                ) : null}
-                {location ? (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin size={12} aria-hidden="true" />
-                    <span>{location}</span>
-                  </span>
-                ) : null}
-                {person.phone ? (
-                  <a
-                    href={`tel:${person.phone.replace(/\s+/g, "")}`}
-                    dir="ltr"
-                    className="tabular-nums inline-flex items-center gap-1 font-medium text-[#14533c] hover:underline dark:text-[#6ee7b7]"
-                  >
-                    <Phone size={12} aria-hidden="true" />
-                    <span>{person.phone}</span>
-                  </a>
-                ) : null}
-              </div>
+              {/* Facts Row (Age & City) */}
+              {(age && age !== t.deceasedBadge) || cityText ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#4b5563] dark:text-[#94a3b8]">
+                  {age && age !== t.deceasedBadge ? (
+                    <span className="tabular-nums font-mono font-medium text-[#111827] dark:text-[#e5e7eb]">
+                      {age}
+                    </span>
+                  ) : null}
+                  {cityText ? (
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin size={12} aria-hidden="true" />
+                      <span>{cityText}</span>
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -710,7 +693,7 @@ export function FocusFamilyView({
                         <div className="truncate text-xs text-[#6b7280] dark:text-[#94a3b8]">
                           {pName
                             ? t.childOfHint(pName)
-                            : m.job || getLocalizedLocation(m, locale)}
+                            : getLocalizedPlace(m.city, locale)}
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -1075,11 +1058,7 @@ export function FocusFamilyView({
                 const grandChildCount = childrenCountMap.get(child.id) ?? 0;
                 const kinship = kinshipLabels.get(child.id);
                 const age = formatAge(child);
-                const location = getLocalizedLocation(child, locale);
-                const primaryPlace = getLocalizedPlace(
-                  child.city || child.country,
-                  locale
-                );
+                const primaryPlace = getLocalizedPlace(child.city, locale);
                 const badge = getRelationBadge(child.id);
                 const isHit = hasHighlight && highlightSet.has(child.id);
                 const isDimmed = hasHighlight && !highlightSet.has(child.id);
@@ -1133,17 +1112,14 @@ export function FocusFamilyView({
                           </div>
                         ) : null}
 
-                        {(child.job ||
-                          (age && age !== t.deceasedBadge) ||
-                          location) ? (
+                        {(age && age !== t.deceasedBadge) || primaryPlace ? (
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#6b7280] dark:text-[#94a3b8]">
-                            {child.job ? <span>{child.job}</span> : null}
                             {age && age !== t.deceasedBadge ? (
                               <span className="tabular-nums font-mono">
                                 {age}
                               </span>
                             ) : null}
-                            {location ? (
+                            {primaryPlace ? (
                               <span className="inline-flex items-center gap-0.5">
                                 <MapPin size={11} aria-hidden="true" />
                                 <span>{primaryPlace}</span>
